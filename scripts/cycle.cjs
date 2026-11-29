@@ -22,7 +22,7 @@ const serverJournal = () => {
 };
 const journalRoot = process.env.HYPERAGENT_JOURNAL || process.env.ORCH_JOURNAL || serverJournal() || path.join(root, '.orch/projects');
 const ghHelper = '-c credential.helper= -c credential.helper="!gh auth git-credential"';
-const systemProcesses = /s6|dbus|gvfs|xfce|Xvfb|ssh-agent|gpg-agent|at-spi|dconf|udisks|crashpad|tumbler|gate-ticket\.cjs|ccbridge serve|hyperagent orch p/;
+const systemProcesses = /s6|dbus|gvfs|xfce|Xvfb|ssh-agent|gpg-agent|at-spi|dconf|udisks|crashpad|tumbler|gate-ticket\.cjs|gate-wake\.cjs|hyperagent watch|ccbridge serve|hyperagent orch p/;
 
 const sh = (command, cwd) => {
   try {
