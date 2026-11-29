@@ -167,7 +167,7 @@ function sent(name, phrase) {
   const records = recordsFor(peer);
   const wanted = oneLine(phrase, phrase.length);
   const index = records.findLastIndex((record) => oneLine(record.text, 1e9).includes(wanted));
-  if (index < 0) return ['NOT DELIVERED ' + name + ': the phrase is not in the journal'];
+  if (index < 0) return ['NOT IN JOURNAL ' + name + ': the journal records the peer\'s output only, never the prompt; read peer_status busy and the turn id from resume_project instead'];
   const after = records.slice(index + 1).filter((record) => record.kind === 'text' || record.kind === 'tool' || record.kind === 'result');
   return [
     (after.length ? 'DELIVERED ' : 'IN JOURNAL, NO RECORD AFTER IT YET ') + name + ' at ' + records[index].ts + ', ' + after.length + ' records after',
