@@ -1,0 +1,16 @@
+build/
+build-verify/
+.claude/scheduled_tasks.lock
+docs/*-plan.md
+docs/PENDING_VALIDATION.md
+docs/REPORTS.md
+memories/
+scripts/peers.local.json
+.orch/
+.playwriter/
+__pycache__/
+reports/
+runs/
+specs/
+.work/
+work/rows/

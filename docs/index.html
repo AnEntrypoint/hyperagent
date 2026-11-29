@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HYPERAGENT — Manual</title>
+<style>
+  :root { --ink: #000; --paper: #fff; --rule: 4px; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--paper); color: var(--ink); }
+  body {
+    font-family: "Courier New", Courier, monospace;
+    font-size: 16px; line-height: 1.5; padding: 2rem; max-width: 60rem; margin: auto;
+  }
+  h1, h2, h3 { font-family: Impact, "Arial Black", Arial, sans-serif; text-transform: uppercase; line-height: 1; margin: 0; }
+  h1 { font-size: 3.5rem; border: var(--rule) solid var(--ink); padding: 1rem; margin-bottom: 2rem; }
+  h2 { font-size: 2rem; border-top: var(--rule) solid var(--ink); padding-top: 1rem; margin: 3rem 0 1rem; }
+  h3 { font-size: 1.25rem; margin: 2rem 0 .5rem; }
+  p, li { max-width: 52rem; }
+  ol li, ul li { margin-bottom: .4rem; }
+  code, pre { font-family: inherit; background: var(--paper); border: 2px solid var(--ink); }
+  code { padding: 0 .3rem; }
+  pre { padding: 1rem; overflow-x: auto; }
+  .tag { display: inline-block; border: 2px solid var(--ink); padding: .1rem .5rem; font-weight: 700; text-transform: uppercase; }
+  .box { border: var(--rule) solid var(--ink); padding: 1rem 1.25rem; margin: 1.5rem 0; }
+  .box.solid { background: var(--ink); color: var(--paper); }
+  table { border-collapse: collapse; width: 100%; margin: 1rem 0; }
+  th, td { border: 2px solid var(--ink); padding: .5rem; text-align: left; vertical-align: top; }
+  th { background: var(--ink); color: var(--paper); text-transform: uppercase; }
+  a { color: var(--ink); font-weight: 700; }
+  footer { margin-top: 4rem; border-top: var(--rule) solid var(--ink); padding-top: 1rem; font-size: .9rem; }
+  .print-btn { font: inherit; font-weight: 700; text-transform: uppercase; background: var(--paper); color: var(--ink); border: var(--rule) solid var(--ink); padding: .5rem 1rem; cursor: pointer; margin-bottom: 2rem; }
+  .print-btn:hover { background: var(--ink); color: var(--paper); }
+
+  @media print {
+    @page { margin: 18mm; }
+    body { padding: 0; max-width: none; font-size: 11pt; }
+    .print-btn { display: none; }
+    h1 { font-size: 28pt; }
+    h2 { font-size: 18pt; break-after: avoid; }
+    h3 { break-after: avoid; }
+    .box, table, pre { break-inside: avoid; }
+    a[href]::after { content: " (" attr(href) ")"; font-weight: 400; }
+    a[href^="#"]::after { content: none; }
+  }
+</style>
+</head>
+<body>
+
+<button class="print-btn" onclick="window.print()">Print this manual</button>
+
+<h1>Hyperagent<br>Dispatch Manual</h1>
+
+<p><span class="tag">MCP tools</span> <span class="tag">airc transport</span> <span class="tag">Claude Code peers</span></p>
+
+<div class="box solid">
+  <p><strong>You are the dispatcher. You decide; peers execute. Never leave a peer idle.</strong></p>
+</div>
+
+<h2>01 — Scope</h2>
+<p>This project opens as a Claude Code session with the <code>hyperagent</code> MCP server attached.
+The server starts peer Claude Code sessions in the projects beside this one, prompts them, and
+returns their turns. Peers are unmodified interactive harnesses running in ccbridge PTYs through
+<a href="https://github.com/AnEntrypoint/airc">airc</a>. They are <strong>not</strong> Claude sessions in this
+session tree, so <code>ListAgents</code> and <code>SendMessage</code> never reach them.</p>
+
+<h2>02 — Architecture</h2>
+<table>
+  <tr><th>Direction</th><th>Mechanism</th><th>Result</th></tr>
+  <tr><td>Tool call</td><td>Claude Code calls <code>mcp__hyperagent__*</code>; the stdio server runs <code>build/hyperagent orch</code></td><td>one orchestration layer for MCP and CLI</td></tr>
+  <tr><td>Prompt in</td><td>ccbridge writes the text into the peer's PTY with bracketed paste and Enter</td><td>the peer treats it as a human typing</td></tr>
+  <tr><td>Reply out</td><td>airc reads the harness's own transcript, never the TUI screen</td><td>clean text with no spinner or ANSI damage</td></tr>
+  <tr><td>Turn end</td><td>Claude's <code>system/turn_duration</code> record</td><td>one <code>e:</code> frame per turn</td></tr>
+  <tr><td>Status</td><td><code>GET /sessions</code> with the pane tail</td><td><code>alive</code>, <code>busy</code>, <code>cwd</code>, last pane lines</td></tr>
+</table>
+<p>A session is created the first time its name connects and survives tool calls, so a peer keeps
+its context across dispatch cycles.</p>
+
+<h2>03 — MCP tools</h2>
+<table>
+  <tr><th>Tool</th><th>Effect</th></tr>
+  <tr><td><code>list_projects</code></td><td>List every project in the parent path except this one. Launches nothing.</td></tr>
+  <tr><td><code>start_projects</code></td><td>Start Claude Code peers for the named projects only (<code>names</code>).</td></tr>
+  <tr><td><code>instruct</code></td><td>Prompt one peer and wait for its turn. Starts it if needed.</td></tr>
+  <tr><td><code>instruct_many</code></td><td>Prompt many peers concurrently (<code>jobs</code>) and collect every turn.</td></tr>
+  <tr><td><code>turn_result</code></td><td>Collect a background turn started with <code>wait: false</code>.</td></tr>
+  <tr><td><code>resume_project</code></td><td>Continue a project's saved conversation in claude, codex or freebuff. No project means the last project and harness; no <code>session_id</code> means its newest session.</td></tr>
+  <tr><td><code>list_project_sessions</code></td><td>List resumable sessions per harness for a project, or every project with <code>all: true</code>.</td></tr>
+  <tr><td><code>peer_status</code></td><td>Live peers: alive, busy, harness, cwd, pane tail.</td></tr>
+  <tr><td><code>read_pane</code></td><td>Print a peer's terminal pane.</td></tr>
+  <tr><td><code>stop_peer</code> / <code>server_down</code></td><td>Retire one peer / stop the server and every peer.</td></tr>
+</table>
+<p>A turn that ends returns the peer's text with status <code>turn_end</code>. Any other status
+(<code>timeout</code>, <code>blocked</code>, <code>died</code>) returns the pane tail. Open the project with
+<code>build/hyperagent open</code> so a tool call gets a four-hour timeout; otherwise use <code>wait: false</code> and
+<code>turn_result</code>.</p>
+
+<h2>04 — Projects</h2>
+<p>Every immediate subdirectory of the parent path is a candidate, except this folder and hidden
+directories. A directory counts when it is a git worktree or carries a project marker:
+<code>AGENTS.md</code>, <code>CLAUDE.md</code>, <code>package.json</code>, <code>pyproject.toml</code>,
+<code>Cargo.toml</code>, <code>go.mod</code>, <code>CMakeLists.txt</code>, <code>Makefile</code>,
+<code>requirements.txt</code>, <code>src/</code>, and similar. Pass <code>all: true</code> to include
+unmarked directories.</p>
+<p>Peer names are the project directory names. <code>start_projects</code> starts only the names the
+instruction gives; nothing launches implicitly. Peers stay alive between cycles, so start a name
+once. On first creation the server answers Claude Code's folder-trust dialog; pass
+<code>trust: false</code> to leave that decision to a person.</p>
+<pre>instruct_many {"jobs": [{"name": "project-a", "prompt": "Do X. End with REPORT: ..."}]}</pre>
+
+<h2>04.1 — Resume</h2>
+<p>Each harness keeps saved conversations in its own store. A stopped peer can continue one
+instead of starting over:</p>
+<pre>resume_project {"prompt": "Continue the migration. End with REPORT: ..."}
+resume_project {"project": "project-a", "session_id": "83e12101-..."}
+resume_project {"project": "project-a", "harness": "codex"}
+resume_project {"project": "project-a", "fork": true}</pre>
+<table>
+  <tr><th>Harness</th><th>Session store</th><th>Launch</th></tr>
+  <tr><td>claude</td><td><code>~/.claude/projects/&lt;slug&gt;/&lt;id&gt;.jsonl</code></td><td><code>claude --resume &lt;id&gt;</code></td></tr>
+  <tr><td>codex</td><td><code>$CODEX_HOME/state_*.sqlite</code> threads, plus legacy rollouts</td><td><code>codex resume &lt;id&gt;</code></td></tr>
+  <tr><td>freebuff</td><td><code>~/.config/manicode/projects/&lt;name&gt;/chats/&lt;id&gt;/chat-messages.json</code></td><td><code>freebuff --continue &lt;id&gt;</code></td></tr>
+</table>
+<p><code>session_id</code> takes a session id; claude also takes a session name or an
+absolute <code>.jsonl</code> transcript path, and codex takes a name. Freebuff takes only its
+chat-directory id. An id missing from the project's store is looked up globally by
+claude (all transcript dirs) or codex (thread index), and the transcript that lookup
+returns is bound. Without a <code>session_id</code>, the ledger's last-used session is
+preferred over the newest local one.</p>
+<p>With no <code>project</code>, the last project touched is used; that ledger lives in
+<code>.orch/state.json</code> and remembers each project's cwd and harness. With no
+<code>session_id</code>, the project's newest session in that harness is resumed.
+<code>list_project_sessions</code> shows the candidates per harness. Resume retires a live hub, restarts the airc server when needed, and launches the
+harness's resume form. The resumed store is read from its end, so a turn returns only the new
+reply, not the saved history. <code>start_projects</code>, <code>instruct</code> and
+<code>instruct_many</code> accept <code>resume: true</code> and <code>harness</code> to do this
+automatically when a peer is not running. The CLI is
+<code>build/hyperagent orch resume [NAME] [--harness H] [--session ID]</code> and
+<code>build/hyperagent orch sessions [NAME] [--harness H] [--all]</code>.</p>
+<p>Add <code>fork: true</code> / <code>--fork</code> to resume into a new session id instead of
+reusing the source; Claude uses <code>--fork-session</code> and codex uses <code>fork</code>. The
+source store is untouched and the new id becomes the project's remembered session.</p>
+<p>Codex and freebuff need their own CLI login before a peer can run.</p>
+
+<h2>05 — Cycle</h2>
+<ol>
+  <li><code>list_projects</code>.</li>
+  <li><code>start_projects</code> for the peers this instruction calls for. Never start a peer with no work for it.</li>
+  <li>Ask every started peer for its full ranked remaining work, with current item and status, via <code>instruct_many</code>.</li>
+  <li>Decide the best next step for each peer.</li>
+  <li>Send each peer its single next step, in the same turn as its report requirement.</li>
+  <li>The call's output is the report: <strong>finished</strong>, <strong>open</strong>, <strong>blocked</strong>, plus witness output.</li>
+</ol>
+
+<h2>06 — Decision rules</h2>
+<table>
+  <tr><th>Class</th><th>Examples</th><th>Action</th></tr>
+  <tr><td>Reversible</td><td>Small edits, local commits, read-only checks</td><td>Decide and proceed. Tell the owner afterwards.</td></tr>
+  <tr><td>Irreversible</td><td>Deletes, live sends, publishes, credential changes</td><td>Hold for the owner report.</td></tr>
+  <tr><td>Blocked</td><td>Waiting on a person, a permission, or another item</td><td>Give that peer an unblocked item and drive the block towards resolution.</td></tr>
+</table>
+<p>Always decide to drive deeper progress. Ignore effort; there is no budget on labor. Ship
+small commits, pushed as each item is verified.</p>
+
+<h2>07 — Standing instructions for peers</h2>
+<ul>
+  <li><strong>Work</strong> only in the cwd you were started in. Commit as lanmower in the shared checkout. No clones, no worktrees.</li>
+  <li><strong>Comments</strong> become code. Replace prose comments with self-explanatory code, or move what cannot be expressed that way into <code>AGENTS.md</code>.</li>
+  <li><strong>Verify</strong> by running. Quote the witness output.</li>
+  <li><strong>Dev servers</strong> stop by their own PID. Never <code>pkill</code> or <code>killall</code>.</li>
+  <li><strong>No agent-to-agent messaging.</strong> Return findings in the report.</li>
+  <li><strong>End</strong> every turn with <code>REPORT: finished|open|blocked — &lt;one line&gt; — witness: &lt;evidence&gt;</code>.</li>
+</ul>
+
+<h2>08 — Blocked peers</h2>
+<p><code>idle_exit_s</code> returns early when the transcript is silent and the pane is not busy: the
+peer is waiting for a person, usually a permission question. Call <code>read_pane</code> and decide.
+Answer reversible questions yourself by re-prompting the peer; collect irreversible or credential
+questions for the owner report. A timeout does not cancel the peer's turn: check
+<code>peer_status</code> before prompting again.</p>
+
+<h2>09 — Owner report</h2>
+<p>One line per peer: <strong>finished</strong>, <strong>open</strong>, <strong>blocked</strong>, and which held decisions it is waiting on.</p>
+
+<h2>10 — Open</h2>
+<pre>cd hyperagent
+build/hyperagent open</pre>
+<p><code>build/hyperagent open</code> starts Claude Code in this project and sets <code>MCP_TOOL_TIMEOUT=14400000</code>.
+The server is registered by <code>.mcp.json</code> and enabled by <code>.claude/settings.json</code>
+(<code>enabledMcpjsonServers</code>). Then run <code>/orchestrate</code>. The CLI equivalent is
+<code>build/hyperagent orch</code>: <code>projects</code>, <code>start NAME</code>, <code>prompt</code>,
+<code>fanout</code>, <code>status</code>, <code>pane</code>, <code>stop</code>, <code>down</code>.</p>
+<p>The airc (ccbridge) source is the vendored <code>airc/</code> directory, built into <code>build/ccbridge</code>; <code>CCBRIDGE_BIN</code> overrides that binary, projects come from the parent
+folder (<code>ORCH_PARENT</code>), and the server listens on the port chosen by
+<code>hyperagent setup</code>; <code>hyperagent doctor</code> reports it
+(<code>ORCH_HOST</code> / <code>ORCH_PORT</code>).</p>
+
+<h2>11 — Limits</h2>
+<ul>
+  <li>One tool call waits for one turn; <code>build/hyperagent open</code> raises the client timeout to four hours.</li>
+  <li>A client attaching mid-turn sees only later events; the tools always prompt and wait for the turn.</li>
+  <li>One prompt per peer at a time is enforced by an advisory lock in <code>.orch/locks/</code>.</li>
+  <li>Two peers should not share one cwd: the Claude transcript channel binds the newest session file per project directory.</li>
+  <li>Discovery filters on project markers; pass <code>all: true</code> when a real project carries none.</li>
+</ul>
+
+<footer>
+  <p>Transport: <a href="https://github.com/AnEntrypoint/airc">github.com/AnEntrypoint/airc</a>.
+  Dispatch rules adapted from <a href="https://github.com/AnEntrypoint/superagent">github.com/AnEntrypoint/superagent</a>.</p>
+</footer>
+
+</body>
+</html>
