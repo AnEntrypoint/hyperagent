@@ -93,9 +93,9 @@ const liveSessions = () => liveCache ??= (() => {
 })();
 
 const remoteHead = {
-  gh: (cwd) => sh('git ' + ghHelper + ' fetch origin --quiet; git rev-parse --short origin/main', cwd),
-  fetch: (cwd) => sh('git fetch origin --quiet; git rev-parse --short origin/main', cwd),
-  'ls-remote': (cwd) => sh('git ls-remote origin main', cwd).slice(0, 7),
+  gh: (cwd) => sh('GIT_TERMINAL_PROMPT=0 timeout -k 2 20 git ' + ghHelper + ' fetch origin --quiet; git rev-parse --short origin/main', cwd),
+  fetch: (cwd) => sh('GIT_TERMINAL_PROMPT=0 timeout -k 2 20 git fetch origin --quiet; git rev-parse --short origin/main', cwd),
+  'ls-remote': (cwd) => sh('GIT_TERMINAL_PROMPT=0 timeout -k 2 20 git ls-remote origin main', cwd).slice(0, 7),
 };
 
 const queueOf = (name) => {
