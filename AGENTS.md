@@ -368,5 +368,6 @@ lines, and skips a duplicate same-SHA run when the latest published manifest is 
 - airc listens on `ORCH_PORT=8788` with `ORCH_PARENT=/config/workspace`, `ORCH_HOME=/config/workspace/hyperagent/.orch`, `ORCH_JOURNAL=/config/workspace/hyperagent/.orch/projects` and `CCBRIDGE_TEMPLATES=/config/workspace/hyperagent/.orch/templates`.
 - Gate state defaults to `/config/workspace/tmp/gate`; `HYPERAGENT_SCRATCH` is unset here, so `scripts/gate-ticket.cjs` uses the sibling `tmp` directory.
 - Cargo goes through the slot shim at `/config/.local/bin/cargo`.
+- The gm MCP server is registered in `/config/.claude.json` as `/config/.gmnew/bin/gm serve` (a copy of gm's native build); `tools/relay.mjs` no longer exists. A peer session loads MCP servers at launch, so a re-registration reaches a peer only after `stop_peer` and `resume_project`.
 - GitHub pushes authenticate through gh (`git -c credential.helper= -c credential.helper='!gh auth git-credential' push`); a peer's own token file such as `~/.spawn/token` is rejected by GitHub.
 - `node scripts/cycle.cjs` prints `api=404` for its bare `https://api.anthropic.com/` root probe; that HTTP answer proves the network responds and is not a failed API call. Confirm a real endpoint only after a turn ends on a network error.
