@@ -92,9 +92,14 @@ const liveSessions = () => liveCache ??= (() => {
   try { return JSON.parse(body); } catch { return {}; }
 })();
 
+const fetchAll = () => {
+  const jobs = peers.filter((peer) => peer.remote !== 'ls-remote' && fs.existsSync(checkoutOf(peer))).map((peer) => '(cd ' + JSON.stringify(checkoutOf(peer)) + ' && GIT_TERMINAL_PROMPT=0 timeout -k 2 20 git ' + (peer.remote === 'gh' ? ghHelper + ' ' : '') + 'fetch origin --quiet) &');
+  if (jobs.length) sh(jobs.join(' ') + ' wait', root);
+};
+
 const remoteHead = {
-  gh: (cwd) => sh('GIT_TERMINAL_PROMPT=0 timeout -k 2 20 git ' + ghHelper + ' fetch origin --quiet; git rev-parse --short origin/main', cwd),
-  fetch: (cwd) => sh('GIT_TERMINAL_PROMPT=0 timeout -k 2 20 git fetch origin --quiet; git rev-parse --short origin/main', cwd),
+  gh: (cwd) => sh('git rev-parse --short origin/main', cwd),
+  fetch: (cwd) => sh('git rev-parse --short origin/main', cwd),
   'ls-remote': (cwd) => sh('GIT_TERMINAL_PROMPT=0 timeout -k 2 20 git ls-remote origin main', cwd).slice(0, 7),
 };
 
@@ -176,5 +181,6 @@ function sent(name, phrase) {
 }
 
 const [command, ...rest] = process.argv.slice(2);
+if (!command) fetchAll();
 const lines = command === 'sent' ? sent(rest[0], rest.slice(1).join(' ')) : command === 'queue' ? queueOf(rest[0]) : [...peers.map(peerLine), ...ticketLines(), ...specLines(), ...hostLines()];
 process.stdout.write(lines.join('\n') + '\n');
