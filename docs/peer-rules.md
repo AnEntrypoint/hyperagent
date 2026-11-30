@@ -77,3 +77,4 @@ Anything that waits, repeats or blocks is a defect, whatever the work.
 ## Bounded commands
 
 Every network or service probe a peer runs carries its own timeout (for example `curl --max-time 10`). An unbounded probe against a hung service stalls the whole turn.
+- Automated browsers never use the owner's desktop display or its default browser profile. A headful run gets its own X server (xvfb-run -a, or Xvfb on a free display number) and its own --user-data-dir under the scratch directory, and the run stops every browser it started, by PID, on every exit path.
