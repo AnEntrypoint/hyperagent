@@ -128,12 +128,15 @@ function peerLine(peer) {
 }
 
 let ticketCache;
+const gateTicketDir = process.env.GATE_TICKET_DIR || path.join(process.env.GATE_SCRATCH || path.join(process.env.HYPERAGENT_SCRATCH || path.resolve(__dirname, '..', '..', 'tmp'), 'gate'), 'tickets');
+const readJsonFile = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return {}; } };
 const ticketRows = () => ticketCache ??= sh('node ' + path.join(__dirname, 'gate-ticket.cjs') + ' list').split('\n').filter(Boolean).map((file) => {
   const pid = file.replace(/.*-(\d+)\.json$/, '$1');
   const args = oneLine(sh('ps -o etimes=,args= -p ' + pid), 110);
   const label = (/ run ([^\s]+)/.exec(args) || [])[1] || '';
   const owner = [...peers].sort((left, right) => right.name.length - left.name.length).find((peer) => label === peer.name || label.startsWith(peer.name + '-'))?.name || '';
-  return { pid, args, child: sh('pgrep -P ' + pid).split('\n')[0], owner };
+  const granted = Boolean(readJsonFile(path.join(gateTicketDir, file)).granted);
+  return { pid, args, child: granted ? sh('pgrep -P ' + pid).split('\n')[0] || 'starting' : '', owner };
 });
 
 function ticketLines() {
