@@ -77,3 +77,7 @@ Anything that waits, repeats or blocks is a defect, whatever the work.
 ## Bounded commands
 
 Every network or service probe a peer runs carries its own timeout (for example `curl --max-time 10`). An unbounded probe against a hung service stalls the whole turn.
+
+## Pushing
+
+A push is chained to a green gate with `&&`, never to a command that can fail unnoticed: commit and push only after the window's exit status is 0 on that exact tree. A red commit on origin is a defect to fix in the same turn and report.
