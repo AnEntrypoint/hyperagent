@@ -131,8 +131,9 @@ function inTurn(tickets) {
     const queuedOwners = new Set();
     for (const ticket of tickets) {
         const owner = ownerOf(ticket.label);
-        ticket.rank = ticket.granted ? 0 : queuedOwners.has(owner) ? 2 : 1;
-        ticket.ownerLastTurn = ticket.rank === 1 ? last[owner] || 0 : 0;
+        const starving = !ticket.granted && Date.now() - ticket.arrival > HEAD_STARVE_MS;
+        ticket.rank = ticket.granted ? 0 : starving ? 0.5 : queuedOwners.has(owner) ? 2 : 1;
+        ticket.ownerLastTurn = ticket.rank === 1 ? last[owner] || 0 : ticket.rank === 0.5 ? ticket.arrival : 0;
         if (!ticket.granted) queuedOwners.add(owner);
     }
     return tickets.sort((a, b) => a.rank - b.rank || a.ownerLastTurn - b.ownerLastTurn || a.name.localeCompare(b.name));
