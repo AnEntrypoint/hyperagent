@@ -67,6 +67,7 @@ Anything that waits, repeats or blocks is a defect, whatever the work.
 - `GATE_QUICK=1` lets a window of a few minutes pass the queue. A window whose last run took under five minutes also passes an exclusive ticket that is waiting for the gate to empty.
 - A build in a window sets its job count (`-j`) to what the free memory holds per compiler; an unbounded parallel build is admitted on one learned peak and then swaps the host.
 - A ticket that fits in free memory passes a head that does not fit beside the running window, until that head has waited thirty minutes; a head waiting for an empty gate is passed only by steps under five minutes.
+- A running window with no learned peak of its own reserves its project's recent peak only for its first three minutes; after that it reserves half again what it uses.
 - Plain scripts take no ticket. Split a mixed window so only its heavy steps take one, and split a heavy window over about 30 minutes into separately ticketed parts.
 - The gate polls for you. When resumed, read the result file; wait on a window that is running now with one bounded wait on its PID. A ticket that is still queued is never waited on: end the turn and name its result file. A turn never arms a Monitor or a polling loop; the dispatcher resumes it when the ticket ends.
 - A window builds and runs its own binary at a path named for its project and head, never a shared build output another window may read. A binary that changes under a running window makes that window's result void; rerun it on a private build.

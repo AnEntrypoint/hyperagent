@@ -15,6 +15,8 @@ const PEAK_SAMPLE_MS = Number(process.env.GATE_PEAK_SAMPLE_MS || 5000);
 const LEARN_MARGIN = 1.15;
 const LEARN_MIN_SECOND_MB = 3000;
 const SHORT_RUN_S = Number(process.env.GATE_SHORT_RUN_S || 300);
+const SETTLED_MS = Number(process.env.GATE_SETTLED_S || 180) * 1000;
+const SETTLED_GROWTH = 1.5;
 const HEAD_STARVE_MS = Number(process.env.GATE_HEAD_STARVE_S || 1800) * 1000;
 const SLOTS = Number(process.env.GATE_SLOTS || 2);
 const FIRST_SLOT_MB = Number(process.env.GATE_FIRST_SLOT_MB || 2500);
@@ -90,7 +92,12 @@ function expectedPeakMb(ticket) {
 }
 
 function headroomMb(running) {
-    return running.reduce((sum, ticket) => sum + Math.max(0, expectedPeakMb(ticket) - treeRssKb(ticket.pid) / 1024), 0);
+    return running.reduce((sum, ticket) => {
+        const rssMb = treeRssKb(ticket.pid) / 1024;
+        const settled = !ticket.learnedMb && ticket.granted && Date.now() - ticket.granted > SETTLED_MS;
+        const expected = settled ? rssMb * SETTLED_GROWTH : expectedPeakMb(ticket);
+        return sum + Math.max(0, expected - rssMb);
+    }, 0);
 }
 
 function treeRssKb(root) {
