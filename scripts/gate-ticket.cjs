@@ -15,6 +15,7 @@ const PEAK_SAMPLE_MS = Number(process.env.GATE_PEAK_SAMPLE_MS || 5000);
 const LEARN_MARGIN = 1.15;
 const LEARN_MIN_SECOND_MB = 3000;
 const SHORT_RUN_S = Number(process.env.GATE_SHORT_RUN_S || 300);
+const PASSING_RUN_S = Number(process.env.GATE_PASSING_RUN_S || 900);
 const SLOTS = Number(process.env.GATE_SLOTS || 2);
 const FIRST_SLOT_MB = Number(process.env.GATE_FIRST_SLOT_MB || 2500);
 const SECOND_SLOT_MB = Number(process.env.GATE_SECOND_SLOT_MB || 6000);
@@ -162,13 +163,18 @@ function myTurn(name) {
     const next = tickets.find((ticket) => !ticket.granted && !ticket.quick);
     if (running.length >= SLOTS) return false;
     if (next?.name !== name) {
-        const passesBlockedHead = next?.exclusive && running.length > 0 && !running.some((ticket) => ticket.exclusive) && mine && !mine.exclusive && mine.lastRan > 0 && mine.lastRan <= SHORT_RUN_S;
-        return Boolean(passesBlockedHead) && hostHasRoom(Math.max(LEARN_MIN_SECOND_MB, mine.learnedMb || 0, mine.minMb || 0));
+        if (!next || running.length === 0 || running.some((ticket) => ticket.exclusive) || !mine || mine.exclusive || !(mine.lastRan > 0 && mine.lastRan <= (next.exclusive ? SHORT_RUN_S : PASSING_RUN_S))) return false;
+        const headBlocked = next.exclusive || !hostHasRoom(secondSlotNeedMb(next) + headroomMb(running));
+        return headBlocked && hostHasRoom(secondSlotNeedMb(mine) + headroomMb(running));
     }
     if (running.length === 0) return hostHasRoom(Math.max(FIRST_SLOT_MB, next.minMb || 0));
-    const projectPeak = expectedPeakMb(next);
+    return !next.exclusive && !running.some((ticket) => ticket.exclusive) && hostHasRoom(secondSlotNeedMb(next) + headroomMb(running));
+}
+
+function secondSlotNeedMb(ticket) {
+    const projectPeak = expectedPeakMb(ticket);
     const second = projectPeak ? Math.max(LEARN_MIN_SECOND_MB, projectPeak) : SECOND_SLOT_MB;
-    return !next.exclusive && !running.some((ticket) => ticket.exclusive) && hostHasRoom(Math.max(second, next.minMb || 0) + headroomMb(running));
+    return Math.max(second, ticket.minMb || 0);
 }
 
 async function run(args) {
