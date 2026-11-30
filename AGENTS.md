@@ -374,3 +374,5 @@ lines, and skips a duplicate same-SHA run when the latest published manifest is 
 - `node scripts/cycle.cjs` prints `api=404` for its bare `https://api.anthropic.com/` root probe; that HTTP answer proves the network responds and is not a failed API call. Confirm a real endpoint only after a turn ends on a network error.
 
 The per-user inotify instance limit on this host is 128 (fs.inotify.max_user_instances). A process that leaks fs.watch instances exhausts it for every user process, so scripts/gate-wake.cjs polls the ticket directory every 2 s when it cannot watch.
+
+The container sets PLAYWRITER_BROWSER_PATH=/usr/local/bin/chrome from root-owned /run/s6/container_environment, and a reboot removes that file's target. The user-level override is /config/.local/bin/chrome (a wrapper that runs /usr/lib/chromium/chromium.real --no-sandbox), set as PLAYWRITER_BROWSER_PATH with PLAYWRITER_NO_SANDBOX=1 in /config/.claude/settings.json env (Claude sessions, peers and their MCP servers, from their next launch) and in /config/.bashrc. Both live under /config, so they survive a reboot.
