@@ -143,7 +143,7 @@ function takeTicket(ownerPid, label) {
     const latest = liveTickets().reduce((max, ticket) => Math.max(max, Number(ticket.name.slice(0, 15))), 0);
     const arrival = Math.max(Date.now(), latest + 1);
     const name = String(arrival).padStart(15, '0') + '-' + ownerPid + '.json';
-    const ticket = { pid: ownerPid, arrival, label, v: TAKES_TURNS, exclusive: process.env.GATE_EXCLUSIVE === '1', quick: process.env.GATE_QUICK === '1', minMb: Number(process.env.GATE_MIN_MB || 0), learnedMb: learnedMb(label), lastRan: lastRanSeconds(label), tree: process.env.GATE_TREE || '' };
+    const ticket = { pid: ownerPid, arrival, label, v: TAKES_TURNS, exclusive: process.env.GATE_EXCLUSIVE === '1', quick: process.env.GATE_QUICK === '1', minMb: Number(process.env.GATE_MIN_MB || 0), learnedMb: learnedMb(label) || Number(process.env.GATE_EXPECT_MB || 0), lastRan: lastRanSeconds(label), tree: process.env.GATE_TREE || '' };
     fs.writeFileSync(path.join(TICKET_DIR, name), JSON.stringify(ticket) + '\n');
     return { name, ticket };
 }
