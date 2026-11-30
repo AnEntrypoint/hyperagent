@@ -15,7 +15,7 @@ const PEAK_SAMPLE_MS = Number(process.env.GATE_PEAK_SAMPLE_MS || 5000);
 const LEARN_MARGIN = 1.15;
 const LEARN_MIN_SECOND_MB = 3000;
 const SHORT_RUN_S = Number(process.env.GATE_SHORT_RUN_S || 300);
-const PASSING_RUN_S = Number(process.env.GATE_PASSING_RUN_S || 900);
+const HEAD_STARVE_MS = Number(process.env.GATE_HEAD_STARVE_S || 1800) * 1000;
 const SLOTS = Number(process.env.GATE_SLOTS || 2);
 const FIRST_SLOT_MB = Number(process.env.GATE_FIRST_SLOT_MB || 2500);
 const SECOND_SLOT_MB = Number(process.env.GATE_SECOND_SLOT_MB || 6000);
@@ -163,9 +163,11 @@ function myTurn(name) {
     const next = tickets.find((ticket) => !ticket.granted && !ticket.quick);
     if (running.length >= SLOTS) return false;
     if (next?.name !== name) {
-        if (!next || running.length === 0 || running.some((ticket) => ticket.exclusive) || !mine || mine.exclusive || !(mine.lastRan > 0 && mine.lastRan <= (next.exclusive ? SHORT_RUN_S : PASSING_RUN_S))) return false;
-        const headBlocked = next.exclusive || !hostHasRoom(secondSlotNeedMb(next) + headroomMb(running));
-        return headBlocked && hostHasRoom(secondSlotNeedMb(mine) + headroomMb(running));
+        if (!next || running.length === 0 || running.some((ticket) => ticket.exclusive) || !mine || mine.exclusive) return false;
+        if (next.exclusive) return mine.lastRan > 0 && mine.lastRan <= SHORT_RUN_S && hostHasRoom(secondSlotNeedMb(mine) + headroomMb(running));
+        const headStarving = Date.now() - next.arrival > HEAD_STARVE_MS;
+        if (headStarving || hostHasRoom(secondSlotNeedMb(next) + headroomMb(running))) return false;
+        return hostHasRoom(secondSlotNeedMb(mine) + headroomMb(running));
     }
     if (running.length === 0) return hostHasRoom(Math.max(FIRST_SLOT_MB, next.minMb || 0));
     return !next.exclusive && !running.some((ticket) => ticket.exclusive) && hostHasRoom(secondSlotNeedMb(next) + headroomMb(running));
