@@ -15,12 +15,21 @@ const labelOf = (name) => {
 };
 
 const labels = new Map([...present()].map((name) => [name, labelOf(name)]));
-const watcher = fs.watch(TICKETS, () => {
+let watcher = null;
+let poll = null;
+const check = () => {
     const now = present();
     for (const name of now) if (!labels.has(name)) labels.set(name, labelOf(name));
     const left = [...labels.keys()].filter((name) => !now.has(name));
     if (left.length === 0) return;
     for (const name of left) console.log('ticket left the gate: ' + (labels.get(name) || name));
-    watcher.close();
+    if (watcher) watcher.close();
+    if (poll) clearInterval(poll);
     process.exit(0);
-});
+};
+try {
+    watcher = fs.watch(TICKETS, check);
+    watcher.on('error', () => { watcher = null; poll = poll || setInterval(check, 2000); });
+} catch {
+    poll = setInterval(check, 2000);
+}

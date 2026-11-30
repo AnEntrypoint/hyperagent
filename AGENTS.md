@@ -372,3 +372,5 @@ lines, and skips a duplicate same-SHA run when the latest published manifest is 
 - The gm MCP server is registered in `/config/.claude.json` as `/config/.gmnew/bin/gm serve` (a copy of gm's native build); `tools/relay.mjs` no longer exists. A peer session loads MCP servers at launch, so a re-registration reaches a peer only after `stop_peer` and `resume_project`.
 - GitHub pushes authenticate through gh (`git -c credential.helper= -c credential.helper='!gh auth git-credential' push`); a peer's own token file such as `~/.spawn/token` is rejected by GitHub.
 - `node scripts/cycle.cjs` prints `api=404` for its bare `https://api.anthropic.com/` root probe; that HTTP answer proves the network responds and is not a failed API call. Confirm a real endpoint only after a turn ends on a network error.
+
+The per-user inotify instance limit on this host is 128 (fs.inotify.max_user_instances). A process that leaks fs.watch instances exhausts it for every user process, so scripts/gate-wake.cjs polls the ticket directory every 2 s when it cannot watch.
