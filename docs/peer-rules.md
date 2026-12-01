@@ -82,6 +82,8 @@ Every witness that polls ends the moment each party it waits on is done or has f
 
 A queued ticket whose expected memory cannot fit beside the running windows drains the gate at once: later tickets stop overtaking it, the running windows finish, and it runs alone. Size GATE_EXPECT_MB from a measured peak, not a guess, since an oversized expectation forces a drain.
 
+Every push is followed through to its CI result: a red workflow on main is a defect at the top of that project's list, fixed in the same turn it is seen. CI runs builds, not checks (checks run on this host through the gate), so a workflow step that only checks, lints or tests is removed from CI; a build step is kept as fast as it can be (cached toolchains and dependencies, pinned actions, no duplicate jobs, parallel matrix legs).
+
 ## Pushing
 
 A push is chained to a green gate with `&&`, never to a command that can fail unnoticed: commit and push only after the window's exit status is 0 on that exact tree. A red commit on origin is a defect to fix in the same turn and report.
