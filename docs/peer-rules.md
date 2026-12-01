@@ -85,3 +85,7 @@ A queued ticket whose expected memory cannot fit beside the running windows drai
 ## Pushing
 
 A push is chained to a green gate with `&&`, never to a command that can fail unnoticed: commit and push only after the window's exit status is 0 on that exact tree. A red commit on origin is a defect to fix in the same turn and report.
+
+## Rollouts
+
+Never hold back a rollout or restart for users being present: roll out when the gate is green and a backup exists, then check health. A short drop is accepted; a held rollout is the defect.
