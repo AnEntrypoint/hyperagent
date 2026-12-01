@@ -91,3 +91,5 @@ A push is chained to a green gate with `&&`, never to a command that can fail un
 ## Rollouts
 
 Never hold back a rollout or restart for users being present: roll out when the gate is green and a backup exists, then check health. A short drop is accepted; a held rollout is the defect.
+
+A restart or deploy is chained to the gate the same way as a push: `gate && restart`, never `gate; restart`. A failed gate stops the rollout; a stale test is fixed first and the rollout runs from the green tree.
