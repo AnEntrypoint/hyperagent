@@ -143,8 +143,15 @@ jobs:
             fi
           fi
           order=new
+          compare_err="$RUNNER_TEMP/compare.err"
+          read_order() {
+            if gh api "repos/$RELEASE_REPO/compare/$published...$GITHUB_SHA" --jq .status > "$RUNNER_TEMP/order" 2> "$compare_err"; then return 0; fi
+            if grep -q 'No common ancestor' "$compare_err"; then echo new > "$RUNNER_TEMP/order"; echo "latest ($published) is not in this history; publishing $GITHUB_SHA as new"; return 0; fi
+            return 1
+          }
           if [ -n "$published" ]; then
-            order=$(gh_retry gh api "repos/$RELEASE_REPO/compare/$published...$GITHUB_SHA" --jq .status) || { echo "cannot read the release order"; exit 1; }
+            gh_retry read_order || { echo "cannot read the release order"; cat "$compare_err"; exit 1; }
+            order=$(cat "$RUNNER_TEMP/order")
           fi
           case "$order" in
             ahead | identical | new) echo "current=true" >> "$GITHUB_OUTPUT" ;;
