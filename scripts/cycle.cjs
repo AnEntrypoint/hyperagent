@@ -168,9 +168,11 @@ function ciLines() {
   const targets = [...peers.map((peer) => [peer.name, checkoutOf(peer)]), ['hyperagent', root]].filter(([, cwd]) => fs.existsSync(cwd)).map(([name, cwd]) => [name, repoOf(cwd)]).filter(([, repo]) => repo);
   const query = '.[] | select(.headBranch == "main") | select((now - (.createdAt | fromdateiso8601)) < 1209600) | [.workflowName, .status, (.conclusion // ""), .headSha[0:8], (.databaseId|tostring)] | join("\t")';
   const jobs = targets.map(([name, repo]) => '(timeout 25 gh run list -R ' + repo + ' -L 12 --json workflowName,status,conclusion,headSha,headBranch,databaseId,createdAt -q ' + JSON.stringify(query) + ' 2>/dev/null | sed "s|^|' + name + '\t|") &');
+  const activeJobs = targets.map(([name, repo]) => '(timeout 25 gh api repos/' + repo + '/actions/workflows -q ' + JSON.stringify('.workflows[] | select(.state == "active") | .name') + ' 2>/dev/null | sed "s|^|' + name + '\t|") &');
+  const active = new Set(activeJobs.length ? sh(activeJobs.join(' ') + ' wait').split('\n').filter(Boolean) : []);
   const rows = jobs.length ? sh(jobs.join(' ') + ' wait').split('\n').filter(Boolean).map((line) => line.split('\t')) : [];
   const latest = new Map();
-  for (const [name, workflow, status, conclusion, sha, id] of rows) if (!latest.has(name + ' ' + workflow)) latest.set(name + ' ' + workflow, { name, workflow, status, conclusion, sha, id });
+  for (const [name, workflow, status, conclusion, sha, id] of rows) if (active.has(name + '\t' + workflow) && !latest.has(name + ' ' + workflow)) latest.set(name + ' ' + workflow, { name, workflow, status, conclusion, sha, id });
   return [...latest.values()].filter((run) => run.status !== 'completed' || !['success', 'skipped'].includes(run.conclusion)).map((run) => 'ci ' + run.name + ' ' + run.workflow + ' ' + (run.status === 'completed' ? run.conclusion.toUpperCase() : run.status) + ' ' + run.sha + ' run=' + run.id);
 }
 
