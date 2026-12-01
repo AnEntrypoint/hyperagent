@@ -166,8 +166,8 @@ function hostLines() {
 function ciLines() {
   const repoOf = (cwd) => (/github\.com[/:]([^/]+\/[^/.\s]+)/.exec(sh('git remote get-url origin', cwd)) || [])[1];
   const targets = [...peers.map((peer) => [peer.name, checkoutOf(peer)]), ['hyperagent', root]].filter(([, cwd]) => fs.existsSync(cwd)).map(([name, cwd]) => [name, repoOf(cwd)]).filter(([, repo]) => repo);
-  const query = '.[] | select(.headBranch == "main") | [.workflowName, .status, (.conclusion // ""), .headSha[0:8], (.databaseId|tostring)] | join("\t")';
-  const jobs = targets.map(([name, repo]) => '(timeout 25 gh run list -R ' + repo + ' -L 12 --json workflowName,status,conclusion,headSha,headBranch,databaseId -q ' + JSON.stringify(query) + ' 2>/dev/null | sed "s|^|' + name + '\t|") &');
+  const query = '.[] | select(.headBranch == "main") | select((now - (.createdAt | fromdateiso8601)) < 1209600) | [.workflowName, .status, (.conclusion // ""), .headSha[0:8], (.databaseId|tostring)] | join("\t")';
+  const jobs = targets.map(([name, repo]) => '(timeout 25 gh run list -R ' + repo + ' -L 12 --json workflowName,status,conclusion,headSha,headBranch,databaseId,createdAt -q ' + JSON.stringify(query) + ' 2>/dev/null | sed "s|^|' + name + '\t|") &');
   const rows = jobs.length ? sh(jobs.join(' ') + ' wait').split('\n').filter(Boolean).map((line) => line.split('\t')) : [];
   const latest = new Map();
   for (const [name, workflow, status, conclusion, sha, id] of rows) if (!latest.has(name + ' ' + workflow)) latest.set(name + ' ' + workflow, { name, workflow, status, conclusion, sha, id });
