@@ -80,6 +80,8 @@ Every network or service probe a peer runs carries its own timeout (for example 
 
 Every witness that polls ends the moment each party it waits on is done or has failed, and its deadline is sized from the expected run, not a fixed iteration count; a stalled party fails the window in seconds rather than holding a gate slot until the deadline.
 
+A queued ticket whose expected memory cannot fit beside the running windows drains the gate at once: later tickets stop overtaking it, the running windows finish, and it runs alone. Size GATE_EXPECT_MB from a measured peak, not a guess, since an oversized expectation forces a drain.
+
 ## Pushing
 
 A push is chained to a green gate with `&&`, never to a command that can fail unnoticed: commit and push only after the window's exit status is 0 on that exact tree. A red commit on origin is a defect to fix in the same turn and report.

@@ -174,7 +174,9 @@ function myTurn(name) {
         if (!next || running.length === 0 || running.some((ticket) => ticket.exclusive) || !mine || mine.exclusive) return false;
         if (next.exclusive) return mine.lastRan > 0 && mine.lastRan <= SHORT_RUN_S && hostHasRoom(secondSlotNeedMb(mine) + headroomMb(running));
         const headStarving = Date.now() - next.arrival > HEAD_STARVE_MS;
-        if (headStarving || hostHasRoom(secondSlotNeedMb(next) + headroomMb(running))) return false;
+        const runningMb = running.reduce((sum, ticket) => sum + treeRssKb(ticket.pid) / 1024, 0);
+        const headNeedsDrain = secondSlotNeedMb(next) + headroomMb(running) > availableMb() + runningMb;
+        if (headStarving || headNeedsDrain || hostHasRoom(secondSlotNeedMb(next) + headroomMb(running))) return false;
         return hostHasRoom(secondSlotNeedMb(mine) + headroomMb(running));
     }
     if (running.length === 0) return hostHasRoom(Math.max(FIRST_SLOT_MB, next.minMb || 0));
