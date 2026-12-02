@@ -7,6 +7,7 @@ const { spawn, spawnSync } = require('node:child_process');
 const SCRATCH = process.env.GATE_SCRATCH || path.join(process.env.HYPERAGENT_SCRATCH || path.resolve(__dirname, '..', '..', 'tmp'), 'gate');
 const TICKET_DIR = process.env.GATE_TICKET_DIR || path.join(SCRATCH, 'tickets-' + os.hostname());
 const LEGACY_TICKET_DIR = path.join(os.tmpdir(), 'gate-tickets');
+const SHARED_TICKET_DIR = process.env.GATE_TICKET_DIR ? '' : path.join(SCRATCH, 'tickets');
 const HISTORY = process.env.GATE_HISTORY || path.join(SCRATCH, 'history.jsonl');
 const LAST_TURNS = path.join(TICKET_DIR, 'turns.json');
 const GATE_READING = process.env.GATE_READING_CMD || '';
@@ -70,6 +71,15 @@ function liveTickets() {
                 continue;
             }
             live.push({ name, ...ticket });
+        }
+    }
+    if (SHARED_TICKET_DIR && fs.existsSync(SHARED_TICKET_DIR) && SHARED_TICKET_DIR !== TICKET_DIR) {
+        for (const name of fs.readdirSync(SHARED_TICKET_DIR).sort()) {
+            const match = TICKET.exec(name);
+            if (!match) continue;
+            const ticket = readJson(path.join(SHARED_TICKET_DIR, name), {});
+            const ownNamespace = !ticket.pidNamespace || ticket.pidNamespace === OWN_PID_NAMESPACE;
+            if (ownNamespace && alive(Number(match[2]))) live.push({ name, ...ticket });
         }
     }
     return live;
