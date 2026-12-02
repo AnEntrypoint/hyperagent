@@ -67,6 +67,7 @@ private:
         std::optional<double> quiet_since;
         bool armed = false;
         std::optional<double> result_time;
+        std::string emitted_last;
     };
 
     Value fetch_sessions();
@@ -77,6 +78,7 @@ private:
     Value last_output(const std::string& agent, const Value& info, const std::string& pane,
                       std::optional<double>* recorded = nullptr) const;
     bool ended_before_start(const State& state, std::optional<double> recorded) const;
+    static bool new_last(State& state, const Value& last);
     bool newer_result(const State& state, std::optional<double> mark_time) const;
     Value idle_event(const std::string& agent, const Value& info, const Value& last, double idle_s,
                      const std::string& trigger) const;

@@ -248,6 +248,16 @@ bool Monitor::ended_before_start(const State& state, std::optional<double> recor
     return recorded && *recorded < started_ && result_before;
 }
 
+bool Monitor::new_last(State& state, const Value& last)
+{
+    const std::string text = core::json::dumps(last);
+    if (text == state.emitted_last) {
+        return false;
+    }
+    state.emitted_last = text;
+    return true;
+}
+
 Value Monitor::last_output(const std::string& agent, const Value& info, const std::string& pane,
                            std::optional<double>* recorded) const
 {
@@ -439,7 +449,7 @@ std::vector<Value> Monitor::poll()
             state->armed = false;
             std::optional<double> recorded;
             const Value last = last_output(name, info, pane, &recorded);
-            if (!ended_before_start(*state, recorded)) {
+            if (!ended_before_start(*state, recorded) && new_last(*state, last)) {
                 events.push_back(idle_event(name, info, last, 0.0, "pane"));
             }
             continue;
@@ -464,7 +474,7 @@ std::vector<Value> Monitor::poll()
         if (busy_unreported && !state->reported && now - state->changed >= options_.idle) {
             std::optional<double> recorded;
             const Value last = last_output(name, info, pane, &recorded);
-            if (!ended_before_start(*state, recorded)) {
+            if (!ended_before_start(*state, recorded) && new_last(*state, last)) {
                 events.push_back(idle_event(name, info, last, now - state->changed, "idle"));
             }
             state->reported = true;
