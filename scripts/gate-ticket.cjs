@@ -24,7 +24,7 @@ const SECOND_SLOT_MB = Number(process.env.GATE_SECOND_SLOT_MB || 6000);
 const QUICK_SLOT_MB = Number(process.env.GATE_QUICK_SLOT_MB || 4000);
 const SWAP_OUT_LIMIT_KBS = 1000;
 const QUICK_SLOTS = Number(process.env.GATE_QUICK_SLOTS || 1);
-const TICKET = /^(\d{15})-(\d+)\.json$/;
+const TICKET = /^(\d{15,})-(\d+)\.json$/;
 const TAKES_TURNS = 2;
 const FOREIGN_SILENT_MS = Number(process.env.GATE_FOREIGN_SILENT_S || 600) * 1000;
 const KEEP_TICKET_MS = Number(process.env.GATE_KEEP_TICKET_MS || Math.min(POLL_MS, PEAK_SAMPLE_MS));
@@ -173,11 +173,11 @@ function inTurn(tickets) {
         ticket.ownerLastTurn = ticket.rank === 1 ? last[owner] || 0 : ticket.rank === 0.5 ? ticket.arrival : 0;
         if (!ticket.granted) queuedOwners.add(owner);
     }
-    return tickets.sort((a, b) => a.rank - b.rank || a.ownerLastTurn - b.ownerLastTurn || a.name.localeCompare(b.name));
+    return tickets.sort((a, b) => a.rank - b.rank || a.ownerLastTurn - b.ownerLastTurn || Number(a.name.split('-')[0]) - Number(b.name.split('-')[0]));
 }
 
 function takeTicket(ownerPid, label) {
-    const latest = liveTickets().reduce((max, ticket) => Math.max(max, Number(ticket.name.slice(0, 15))), 0);
+    const latest = liveTickets().reduce((max, ticket) => Math.max(max, Number(ticket.name.split('-')[0])), 0);
     const arrival = Math.max(Date.now(), latest + 1);
     const name = String(arrival).padStart(15, '0') + '-' + ownerPid + '.json';
     const ticket = { pid: ownerPid, arrival, label, v: TAKES_TURNS, exclusive: process.env.GATE_EXCLUSIVE === '1', quick: process.env.GATE_QUICK === '1', minMb: Number(process.env.GATE_MIN_MB || 0), learnedMb: learnedMb(label) || Number(process.env.GATE_EXPECT_MB || 0), lastRan: lastRanSeconds(label), tree: process.env.GATE_TREE || '', pidNamespace: OWN_PID_NAMESPACE };
