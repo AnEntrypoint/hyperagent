@@ -21,6 +21,7 @@
 #include "mcp/outputs.hpp"
 #include "mcp/schema.hpp"
 #include "mcp/tools.hpp"
+#include "mcp/turns.hpp"
 #include "monitor/monitor.hpp"
 #include "orch/ccbridge.hpp"
 
@@ -203,6 +204,10 @@ struct Ticker {
 
 [[noreturn]] void Server::run()
 {
+    set_completion_hook([this](const Value& summary) {
+        std::lock_guard<std::mutex> lock(state_mutex_);
+        log_message("notice", summary);
+    });
     std::string line;
     while (std::getline(std::cin, line)) {
         const std::string_view trimmed = core::text::strip(line);

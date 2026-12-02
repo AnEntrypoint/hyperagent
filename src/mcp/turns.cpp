@@ -78,6 +78,38 @@ Value failure_result(const Value& job, const std::exception& failure, double sta
 
 }
 
+std::mutex hook_mutex;
+CompletionHook completion_hook;
+
+void announce_completion(const std::string& turn_id, const std::shared_ptr<Record>& record)
+{
+    Value summary = Value::object();
+    {
+        std::lock_guard<std::mutex> lock(record->mutex);
+        summary["turn_id"] = turn_id;
+        summary["name"] = record->name;
+        const Value& outcome = *record->result;
+        summary["status"] = core::json::member(&outcome, "status") != nullptr ? *core::json::member(&outcome, "status") : Value();
+        summary["acked"] = core::json::member(&outcome, "acked") != nullptr ? *core::json::member(&outcome, "acked") : Value(false);
+        summary["duration_s"] = core::json::member(&outcome, "duration_s") != nullptr ? *core::json::member(&outcome, "duration_s") : Value();
+        summary["output_session"] = core::json::member(&outcome, "output_session") != nullptr ? *core::json::member(&outcome, "output_session") : Value();
+    }
+    CompletionHook hook;
+    {
+        std::lock_guard<std::mutex> lock(hook_mutex);
+        hook = completion_hook;
+    }
+    if (hook) {
+        hook(summary);
+    }
+}
+
+void set_completion_hook(CompletionHook hook)
+{
+    std::lock_guard<std::mutex> lock(hook_mutex);
+    completion_hook = std::move(hook);
+}
+
 std::string TurnBook::start(const Value& job, const orch::TurnOptions& options)
 {
     const std::string turn_id = make_turn_id();
@@ -89,16 +121,19 @@ std::string TurnBook::start(const Value& job, const orch::TurnOptions& options)
         prune_locked();
         records[turn_id] = record;
     }
-    std::thread([record, job, options]() {
+    std::thread([turn_id, record, job, options]() {
         Value outcome;
         try {
             outcome = orch::turn::run_job(job, options);
         } catch (const std::exception& failure) {
             outcome = failure_result(job, failure, record->started);
         }
-        std::lock_guard<std::mutex> lock(record->mutex);
-        record->result = std::move(outcome);
-        record->changed.notify_all();
+        {
+            std::lock_guard<std::mutex> lock(record->mutex);
+            record->result = std::move(outcome);
+            record->changed.notify_all();
+        }
+        announce_completion(turn_id, record);
     }).detach();
     return turn_id;
 }

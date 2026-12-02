@@ -1,5 +1,6 @@
 #pragma once
 
+#include <functional>
 #include <string>
 
 #include "core/json.hpp"
@@ -16,5 +17,8 @@ public:
 };
 
 TurnBook& turn_book();
+
+using CompletionHook = std::function<void(const Value& summary)>;
+void set_completion_hook(CompletionHook hook);
 
 }

@@ -151,6 +151,7 @@ REQUEST_ID=$((REQUEST_ID + 1))
 printf '{"jsonrpc":"2.0","id":%d,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"orch_launch","version":"0"}}}\n' "$REQUEST_ID" >&3
 reply_for "$REQUEST_ID"
 printf '{"jsonrpc":"2.0","method":"notifications/initialized"}\n' >&3
+printf '{"jsonrpc":"2.0","id":0,"method":"logging/setLevel","params":{"level":"notice"}}\n' >&3
 
 port_listening && fail "a server answered before any prompt was sent"
 tool instruct_many '{"jobs":[{"name":"alpha","prompt":"hello alpha"},{"name":"delta","prompt":"hello delta"}]}'
@@ -161,7 +162,13 @@ for turn in $TURN_IDS; do
     tool turn_result "{\"turn_id\":\"$turn\",\"wait_s\":90}"
     expect_reply '"status": "turn_end"' "background turn after a stale pid file"
     expect_reply 'fake reply to: hello' "background turn after a stale pid file"
+    for ((i = 0; i < 50; i += 1)); do
+        grep -E '"level": ?"notice"' "$TMP/mcp.out" | grep -qF "\"$turn\"" && break
+        sleep 0.2
+    done
+    grep -E '"level": ?"notice"' "$TMP/mcp.out" | grep -qF "\"$turn\"" || fail "no completion notice pushed for turn $turn"
 done
+echo "ok each finished turn pushed a notice carrying its turn id"
 port_listening || fail "no server listens after the prompt"
 SERVERS=$(count_servers)
 [ "$SERVERS" = 1 ] || fail "concurrent prompts left $SERVERS servers on port $PORT"
