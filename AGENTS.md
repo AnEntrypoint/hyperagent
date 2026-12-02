@@ -366,6 +366,8 @@ lines, and skips a duplicate same-SHA run when the latest published manifest is 
 
 ## Owner settings on this host
 
+- A sandbox restart can drop a project's `hasTrustDialogAccepted` from `/config/.claude.json`. A peer launched into that folder then shows Claude Code's folder-trust prompt, whose default is "No, exit", and dies about 4 s after `resume_project` with `status: died` and an empty pane. Set `projects["/workspace/<peer>"].hasTrustDialogAccepted = true` for every peer folder before resuming after a restart.
+
 - Every peer is launched with plain `claude --dangerously-skip-permissions` from `.orch/templates/claude.json` (changed from the `chlaude` wrapper at the owner's request, 2026-11-28). It uses the owner's `claude` login and no local API proxy; the chosen peer model is `claude-sonnet-5-5`.
 - airc listens on `ORCH_PORT=8788` with `ORCH_PARENT=/config/workspace`, `ORCH_HOME=/config/workspace/hyperagent/.orch`, `ORCH_JOURNAL=/config/workspace/hyperagent/.orch/projects` and `CCBRIDGE_TEMPLATES=/config/workspace/hyperagent/.orch/templates`.
 - Gate state defaults to `/config/workspace/tmp/gate`; `HYPERAGENT_SCRATCH` is unset here, so `scripts/gate-ticket.cjs` uses the sibling `tmp` directory.
