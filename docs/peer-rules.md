@@ -96,3 +96,7 @@ Never hold back a rollout or restart for users being present: roll out when the 
 
 A restart or deploy is chained to the gate the same way as a push: `gate && restart`, never `gate; restart`. A failed gate stops the rollout; a stale test is fixed first and the rollout runs from the green tree.
 - A window never waits inside its gate slot (a sleep loop on another window, a poll for a file): that holds a slot from everyone queued. A step that depends on another window runs in a chain that queues its ticket after the first exits.
+
+## Reachability
+
+A user-facing surface is not witnessed until a user can reach it: the witness starts from the app's first screen and gets there by clicks and keys alone, never by writing state, calling a module or opening a route directly. A surface that no control opens is a defect even when every direct check passes, and a witness that skips the path is itself the defect to fix.
