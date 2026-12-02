@@ -366,6 +366,8 @@ lines, and skips a duplicate same-SHA run when the latest published manifest is 
 
 ## Owner settings on this host
 
+- Chromium aborts at startup ("chrome_crashpad_handler: --database is required") when its HOME is not writable, as after a sandbox restart. Every browser a peer starts goes through gm's wrapper `/config/.local/bin/chrome` (PLAYWRITER_BROWSER_PATH), which sets HOME=/workspace/tmp/gm/chrome-home first; `tools/restore-config.sh` in gm rewrites the wrapper after a wipe. Never launch /usr/lib/chromium or /usr/bin/chromium-browser directly.
+
 - A second sandbox (another hostname, working under /data/workspace) shares `/workspace` and runs its own gate. Ticket files live under `tmp/gate/tickets-<hostname>`, one directory per sandbox, because each gate prunes tickets whose pids it cannot see, and the other sandbox's pids are never visible here. History stays shared, and the free-memory check reads the shared host's real MemAvailable.
 
 - A sandbox restart can drop a project's `hasTrustDialogAccepted` from `/config/.claude.json`. A peer launched into that folder then shows Claude Code's folder-trust prompt, whose default is "No, exit", and dies about 4 s after `resume_project` with `status: died` and an empty pane. Set `projects["/workspace/<peer>"].hasTrustDialogAccepted = true` for every peer folder before resuming after a restart.
