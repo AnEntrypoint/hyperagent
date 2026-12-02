@@ -12,6 +12,7 @@ const HISTORY = process.env.GATE_HISTORY || path.join(SCRATCH, 'history.jsonl');
 const LAST_TURNS = path.join(TICKET_DIR, 'turns.json');
 const GATE_READING = process.env.GATE_READING_CMD || '';
 const POLL_MS = Number(process.env.GATE_POLL_MS || 10000);
+const GRANT_SETTLE_MS = Number(process.env.GATE_GRANT_SETTLE_MS || 1500);
 const PEAK_SAMPLE_MS = Number(process.env.GATE_PEAK_SAMPLE_MS || 5000);
 const LEARN_MARGIN = 1.15;
 const LEARN_MIN_SECOND_MB = 3000;
@@ -209,6 +210,17 @@ function hostHasRoom(floorMb) {
     return swapOut < SWAP_OUT_LIMIT_KBS && availableMb() >= floorMb;
 }
 
+function keepsSlot(name) {
+    const holders = liveTickets()
+        .filter((ticket) => ticket.granted && !ticket.quick)
+        .sort((a, b) => a.granted - b.granted || Number(a.name.split('-')[0]) - Number(b.name.split('-')[0]));
+    const rank = holders.findIndex((ticket) => ticket.name === name);
+    if (rank < 0) return false;
+    const ahead = holders.slice(0, rank);
+    if (holders[rank].exclusive) return ahead.length === 0;
+    return rank < SLOTS && !ahead.some((ticket) => ticket.exclusive);
+}
+
 function myTurn(name) {
     const tickets = inTurn(liveTickets());
     const mine = tickets.find((ticket) => ticket.name === name);
@@ -254,10 +266,20 @@ async function run(args) {
     process.on('SIGHUP', () => {});
     const held = { ticket };
     keepTicket(file, () => held.ticket);
-    while (!myTurn(name)) await sleep(POLL_MS);
-    const granted = Date.now();
-    held.ticket = { ...ticket, ...readJson(file, {}), granted };
-    fs.writeFileSync(file, JSON.stringify(held.ticket) + '\n');
+    let granted = 0;
+    while (!granted) {
+        while (!myTurn(name)) await sleep(POLL_MS);
+        granted = Date.now();
+        held.ticket = { ...ticket, ...readJson(file, {}), granted };
+        fs.writeFileSync(file, JSON.stringify(held.ticket) + '\n');
+        await sleep(GRANT_SETTLE_MS);
+        if (!held.ticket.quick && !keepsSlot(name)) {
+            const { granted: _, ...waiting } = held.ticket;
+            held.ticket = waiting;
+            fs.writeFileSync(file, JSON.stringify(held.ticket) + '\n');
+            granted = 0;
+        }
+    }
     fs.writeFileSync(LAST_TURNS, JSON.stringify({ ...readJson(LAST_TURNS, {}), [ownerOf(label)]: granted }) + '\n');
     console.log('GRANTED ' + label + ' ' + name.slice(0, 15));
     const child = spawn(command[0], command.slice(1), { stdio: 'inherit' });

@@ -10,7 +10,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 async function startedWithin(memoryMb, minMb, waitMs) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gate-minmb-'));
     const mark = path.join(dir, 'started');
-    const env = { ...process.env, GATE_TICKET_DIR: path.join(dir, 'tickets'), GATE_HISTORY: path.join(dir, 'tickets-history.jsonl'), GATE_READING_CMD: 'true', GATE_POLL_MS: '50', GATE_MEMORY_MB: String(memoryMb) };
+    const env = { ...process.env, GATE_TICKET_DIR: path.join(dir, 'tickets'), GATE_HISTORY: path.join(dir, 'tickets-history.jsonl'), GATE_READING_CMD: 'true', GATE_POLL_MS: '50', GATE_GRANT_SETTLE_MS: '50', GATE_MEMORY_MB: String(memoryMb) };
     if (minMb) env.GATE_MIN_MB = String(minMb);
     else delete env.GATE_MIN_MB;
     const child = spawn('node', [script, 'run', 'minmb-window', '--', 'node', '-e', "require('fs').writeFileSync(process.argv[1], 'x')", mark], { env, stdio: 'ignore' });
