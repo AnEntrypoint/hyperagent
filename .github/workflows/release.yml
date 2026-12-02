@@ -35,12 +35,12 @@ jobs:
             ext: tar.gz
             optional: false
             configure: ""
-          - os: macos-latest
+          - os: macos-15-intel
             target: x64-macos
             triplet: x64-osx
             ext: tar.gz
             optional: false
-            configure: "-DCMAKE_OSX_ARCHITECTURES=x86_64"
+            configure: ""
           - os: windows-latest
             target: x64-windows
             triplet: x64-windows-static
