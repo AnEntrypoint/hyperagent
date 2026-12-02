@@ -11,7 +11,7 @@ const holdCode = "const fs = require('fs'); const [label, file] = process.argv.s
 async function scenario(memoryMb, firstIsExclusive = false) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gate-slots-'));
     const log = path.join(dir, 'window.log');
-    const env = { ...process.env, GATE_TICKET_DIR: path.join(dir, 'tickets'), GATE_READING_CMD: 'true', GATE_POLL_MS: '50', GATE_SLOTS: '2', GATE_MEMORY_MB: String(memoryMb) };
+    const env = { ...process.env, GATE_TICKET_DIR: path.join(dir, 'tickets'), GATE_HISTORY: path.join(dir, 'tickets-history.jsonl'), GATE_READING_CMD: 'true', GATE_POLL_MS: '50', GATE_SLOTS: '2', GATE_MEMORY_MB: String(memoryMb) };
     const start = (label, exclusive) => new Promise((resolve) => spawn('node', [script, 'run', label, '--', 'node', '-e', holdCode, label, log], { env: { ...env, GATE_EXCLUSIVE: exclusive ? '1' : '0' }, stdio: 'ignore' }).on('exit', resolve));
     const exits = [start('alpha-a', firstIsExclusive)];
     await sleep(150);
@@ -27,7 +27,7 @@ async function quickScenario() {
     const log = path.join(dir, 'window.log');
     const longHold = "const fs = require('fs'); const [label, file] = process.argv.slice(1); fs.appendFileSync(file, 'start ' + label + '\\n'); setTimeout(() => fs.appendFileSync(file, 'end ' + label + '\\n'), 1500);";
     const quickHold = "const fs = require('fs'); const [label, file] = process.argv.slice(1); fs.appendFileSync(file, 'start ' + label + '\\n'); setTimeout(() => fs.appendFileSync(file, 'end ' + label + '\\n'), 200);";
-    const env = { ...process.env, GATE_TICKET_DIR: path.join(dir, 'tickets'), GATE_READING_CMD: 'true', GATE_POLL_MS: '50', GATE_SLOTS: '1', GATE_MEMORY_MB: '9999' };
+    const env = { ...process.env, GATE_TICKET_DIR: path.join(dir, 'tickets'), GATE_HISTORY: path.join(dir, 'tickets-history.jsonl'), GATE_READING_CMD: 'true', GATE_POLL_MS: '50', GATE_SLOTS: '1', GATE_MEMORY_MB: '9999' };
     const start = (label, quick, hold) => new Promise((resolve) => spawn('node', [script, 'run', label, '--', 'node', '-e', hold, label, log], { env: { ...env, GATE_QUICK: quick ? '1' : '0' }, stdio: 'ignore' }).on('exit', resolve));
     const exits = [start('alpha-long', false, longHold)];
     await sleep(150);

@@ -1,6 +1,7 @@
 #include "gate/gate.hpp"
 
 #include <algorithm>
+#include <atomic>
 #include <cctype>
 #include <chrono>
 #include <cmath>
@@ -11,6 +12,7 @@
 #include <iterator>
 #include <limits>
 #include <map>
+#include <mutex>
 #include <optional>
 #include <set>
 #include <sstream>
@@ -108,6 +110,8 @@ struct Settings {
     double second_slot_mb = 6000;
     double quick_slot_mb = 4000;
     double quick_slots = 1;
+    double foreign_silent_ms = 600000;
+    double keep_ticket_ms = 5000;
 };
 
 Settings settings()
@@ -128,6 +132,8 @@ Settings settings()
     s.second_slot_mb = env_number("GATE_SECOND_SLOT_MB", s.second_slot_mb);
     s.quick_slot_mb = env_number("GATE_QUICK_SLOT_MB", s.quick_slot_mb);
     s.quick_slots = env_number("GATE_QUICK_SLOTS", s.quick_slots);
+    s.foreign_silent_ms = env_number("GATE_FOREIGN_SILENT_S", s.foreign_silent_ms / 1000) * 1000;
+    s.keep_ticket_ms = env_number("GATE_KEEP_TICKET_MS", std::min(s.poll_ms, static_cast<double>(s.peak_sample_ms)));
     return s;
 }
 
@@ -259,6 +265,88 @@ void write_json(const std::filesystem::path& file, const Value& value)
     core::files::write_bytes(file, core::json::dumps(value) + "\n");
 }
 
+std::string own_pid_namespace()
+{
+    std::error_code ignored;
+    return std::filesystem::read_symlink("/proc/self/ns/pid", ignored).string();
+}
+
+bool ticket_is_dead(const Settings& s, const std::filesystem::path& file, const Value& ticket, long long pid)
+{
+    const std::string pid_namespace = text_of(&ticket, "pidNamespace");
+    if (pid_namespace.empty() || pid_namespace == own_pid_namespace()) {
+        return !host::alive(pid);
+    }
+    std::error_code missing;
+    const auto written = std::filesystem::last_write_time(file, missing);
+    if (missing) {
+        return false;
+    }
+    const auto silent = std::filesystem::file_time_type::clock::now() - written;
+    return std::chrono::duration_cast<std::chrono::milliseconds>(silent).count() > s.foreign_silent_ms;
+}
+
+class TicketKeeper {
+public:
+    TicketKeeper(std::filesystem::path file, Value contents, std::chrono::milliseconds every)
+        : file_(std::move(file)), contents_(std::move(contents)), every_(every), worker_([this]() { keep(); })
+    {
+    }
+
+    TicketKeeper(const TicketKeeper&) = delete;
+    TicketKeeper& operator=(const TicketKeeper&) = delete;
+
+    ~TicketKeeper()
+    {
+        stopping_ = true;
+        worker_.join();
+    }
+
+    void replace(const Value& contents)
+    {
+        const std::lock_guard<std::mutex> hold(mutex_);
+        contents_ = contents;
+    }
+
+private:
+    void keep()
+    {
+        while (!stopping_) {
+            for (auto waited = std::chrono::milliseconds(0); waited < every_ && !stopping_; waited += step_) {
+                std::this_thread::sleep_for(step_);
+            }
+            if (!stopping_) {
+                restore();
+            }
+        }
+    }
+
+    void restore()
+    {
+        std::error_code ignored;
+        if (std::filesystem::exists(file_, ignored)) {
+            std::filesystem::last_write_time(file_, std::filesystem::file_time_type::clock::now(), ignored);
+            return;
+        }
+        const std::lock_guard<std::mutex> hold(mutex_);
+        try {
+            core::files::ensure_parent_directory(file_);
+            core::files::write_bytes(file_, core::json::dumps(contents_) + "\n");
+            std::cerr << "gate: ticket " << file_.filename().string()
+                      << " was deleted by another process while its owner lives; re-created it" << std::endl;
+        } catch (const std::exception&) {
+        }
+    }
+
+    static constexpr std::chrono::milliseconds step_{50};
+    std::filesystem::path file_;
+    Value contents_;
+    std::chrono::milliseconds every_;
+    std::mutex mutex_;
+    std::atomic<bool> stopping_{false};
+    std::thread worker_;
+};
+
 std::vector<Row> live_tickets(const Settings& s)
 {
     std::error_code ignored;
@@ -281,15 +369,15 @@ std::vector<Row> live_tickets(const Settings& s)
                 continue;
             }
             const auto file = dir / name;
-            if (!host::alive(pid)) {
-                std::filesystem::remove(file, ignored);
-                continue;
-            }
             Row row;
             row.name = name;
             const auto parsed = core::json::read_file(file);
             if (parsed && parsed->is_object()) {
                 row.data = *parsed;
+            }
+            if (ticket_is_dead(s, file, row.data, pid)) {
+                std::filesystem::remove(file, ignored);
+                continue;
             }
             live.push_back(std::move(row));
         }
@@ -552,10 +640,12 @@ int run(const std::string& label, const std::vector<std::string>& command)
     ticket["learnedMb"] = whole(learned_mb(history, label));
     ticket["lastRan"] = whole(last_ran(history, label));
     ticket["tree"] = tree;
+    ticket["pidNamespace"] = own_pid_namespace();
     write_json(file, ticket);
 
     const TicketFile guard{file};
     host::stop_on_signal(file);
+    TicketKeeper keeper(file, ticket, std::chrono::milliseconds(static_cast<long long>(s.keep_ticket_ms)));
     const auto poll = std::chrono::milliseconds(static_cast<long long>(s.poll_ms));
     while (!my_turn(s, name)) {
         std::this_thread::sleep_for(poll);
@@ -564,6 +654,7 @@ int run(const std::string& label, const std::vector<std::string>& command)
     const long long granted_at = now_ms();
     Value granted_ticket = ticket;
     granted_ticket["granted"] = granted_at;
+    keeper.replace(granted_ticket);
     write_json(file, granted_ticket);
     Value last = turns(s);
     last[owner_of(label)] = granted_at;

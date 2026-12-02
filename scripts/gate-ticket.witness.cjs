@@ -7,7 +7,7 @@ const { spawn } = require('node:child_process');
 const script = path.join(__dirname, 'gate-ticket.cjs');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gate-ticket-'));
 const log = path.join(dir, 'window.log');
-const env = { ...process.env, GATE_TICKET_DIR: path.join(dir, 'tickets'), GATE_READING_CMD: 'true', GATE_POLL_MS: '50', GATE_SLOTS: '1' };
+const env = { ...process.env, GATE_TICKET_DIR: path.join(dir, 'tickets'), GATE_HISTORY: path.join(dir, 'tickets-history.jsonl'), GATE_READING_CMD: 'true', GATE_POLL_MS: '50', GATE_SLOTS: '1' };
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const holdCode = "const fs = require('fs'); const [label, file] = process.argv.slice(1); fs.appendFileSync(file, 'start ' + label + '\\n'); setTimeout(() => fs.appendFileSync(file, 'end ' + label + '\\n'), 1200);";
 
@@ -35,7 +35,7 @@ async function main() {
         ['windows run one at a time in arrival order', JSON.stringify(events) === JSON.stringify(expected)],
         ['every window exited cleanly', codes.every((code) => code === 0)],
         ['stale ticket of a dead pid removed', !fs.existsSync(stale)],
-        ['tickets removed on exit', fs.readdirSync(ticketDir).length === 0],
+        ['tickets removed on exit', fs.readdirSync(ticketDir).filter((name) => /^\d{15}-\d+\.json$/.test(name)).length === 0],
     ];
     let fail = 0;
     for (const [name, ok] of checks) {

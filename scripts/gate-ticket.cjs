@@ -26,6 +26,15 @@ const SWAP_OUT_LIMIT_KBS = 1000;
 const QUICK_SLOTS = Number(process.env.GATE_QUICK_SLOTS || 1);
 const TICKET = /^(\d{15})-(\d+)\.json$/;
 const TAKES_TURNS = 2;
+const FOREIGN_SILENT_MS = Number(process.env.GATE_FOREIGN_SILENT_S || 600) * 1000;
+const KEEP_TICKET_MS = Number(process.env.GATE_KEEP_TICKET_MS || Math.min(POLL_MS, PEAK_SAMPLE_MS));
+const OWN_PID_NAMESPACE = (() => {
+    try {
+        return fs.readlinkSync('/proc/self/ns/pid');
+    } catch {
+        return '';
+    }
+})();
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const ownerOf = (label) => String(label || '').split('-')[0];
@@ -54,14 +63,42 @@ function liveTickets() {
         for (const name of fs.readdirSync(dir).sort()) {
             const match = TICKET.exec(name);
             if (!match) continue;
-            if (!alive(Number(match[2]))) {
-                fs.rmSync(path.join(dir, name), { force: true });
+            const file = path.join(dir, name);
+            const ticket = readJson(file, {});
+            if (ticketIsDead(file, ticket, Number(match[2]))) {
+                fs.rmSync(file, { force: true });
                 continue;
             }
-            live.push({ name, ...readJson(path.join(dir, name), {}) });
+            live.push({ name, ...ticket });
         }
     }
     return live;
+}
+
+function ticketIsDead(file, ticket, pid) {
+    const fromThisPidNamespace = !ticket.pidNamespace || ticket.pidNamespace === OWN_PID_NAMESPACE;
+    if (fromThisPidNamespace) return !alive(pid);
+    try {
+        return Date.now() - fs.statSync(file).mtimeMs > FOREIGN_SILENT_MS;
+    } catch {
+        return false;
+    }
+}
+
+function keepTicket(file, contents) {
+    const restore = () => {
+        try {
+            if (fs.existsSync(file)) {
+                const now = new Date();
+                fs.utimesSync(file, now, now);
+                return;
+            }
+            fs.mkdirSync(path.dirname(file), { recursive: true });
+            fs.writeFileSync(file, JSON.stringify(contents()) + '\n');
+            console.error('gate: ticket ' + path.basename(file) + ' was deleted by another process while its owner lives; re-created it');
+        } catch {}
+    };
+    return setInterval(restore, KEEP_TICKET_MS);
 }
 
 function historyRows() {
@@ -143,7 +180,7 @@ function takeTicket(ownerPid, label) {
     const latest = liveTickets().reduce((max, ticket) => Math.max(max, Number(ticket.name.slice(0, 15))), 0);
     const arrival = Math.max(Date.now(), latest + 1);
     const name = String(arrival).padStart(15, '0') + '-' + ownerPid + '.json';
-    const ticket = { pid: ownerPid, arrival, label, v: TAKES_TURNS, exclusive: process.env.GATE_EXCLUSIVE === '1', quick: process.env.GATE_QUICK === '1', minMb: Number(process.env.GATE_MIN_MB || 0), learnedMb: learnedMb(label) || Number(process.env.GATE_EXPECT_MB || 0), lastRan: lastRanSeconds(label), tree: process.env.GATE_TREE || '' };
+    const ticket = { pid: ownerPid, arrival, label, v: TAKES_TURNS, exclusive: process.env.GATE_EXCLUSIVE === '1', quick: process.env.GATE_QUICK === '1', minMb: Number(process.env.GATE_MIN_MB || 0), learnedMb: learnedMb(label) || Number(process.env.GATE_EXPECT_MB || 0), lastRan: lastRanSeconds(label), tree: process.env.GATE_TREE || '', pidNamespace: OWN_PID_NAMESPACE };
     fs.writeFileSync(path.join(TICKET_DIR, name), JSON.stringify(ticket) + '\n');
     return { name, ticket };
 }
@@ -205,9 +242,12 @@ async function run(args) {
     process.on('SIGINT', () => process.exit(130));
     process.on('SIGTERM', () => process.exit(143));
     process.on('SIGHUP', () => {});
+    const held = { ticket };
+    keepTicket(file, () => held.ticket);
     while (!myTurn(name)) await sleep(POLL_MS);
     const granted = Date.now();
-    fs.writeFileSync(file, JSON.stringify({ ...ticket, ...readJson(file, {}), granted }) + '\n');
+    held.ticket = { ...ticket, ...readJson(file, {}), granted };
+    fs.writeFileSync(file, JSON.stringify(held.ticket) + '\n');
     fs.writeFileSync(LAST_TURNS, JSON.stringify({ ...readJson(LAST_TURNS, {}), [ownerOf(label)]: granted }) + '\n');
     console.log('GRANTED ' + label + ' ' + name.slice(0, 15));
     const child = spawn(command[0], command.slice(1), { stdio: 'inherit' });
