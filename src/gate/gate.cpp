@@ -19,6 +19,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <unistd.h>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -114,11 +115,17 @@ struct Settings {
     double keep_ticket_ms = 5000;
 };
 
+std::string host_name()
+{
+    char buffer[256] = {};
+    return gethostname(buffer, sizeof buffer - 1) == 0 ? std::string(buffer) : std::string("unknown");
+}
+
 Settings settings()
 {
     const auto scratch = scratch_root();
     Settings s;
-    s.ticket_dir = path_env("GATE_TICKET_DIR", scratch / "tickets");
+    s.ticket_dir = path_env("GATE_TICKET_DIR", scratch / ("tickets-" + host_name()));
     s.legacy_ticket_dir = std::filesystem::path(env_or("TMPDIR", "/tmp")) / "gate-tickets";
     s.history = path_env("GATE_HISTORY", scratch / "history.jsonl");
     s.last_turns = s.ticket_dir / "turns.json";
