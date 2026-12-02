@@ -59,6 +59,7 @@ Anything that waits, repeats or blocks is a defect, whatever the work.
 
 - A heavy window (a compile, a browser, many parallel test processes) starts through the gate, detached, with its output in a file: `GATE_TREE=$(git rev-parse --short HEAD) setsid nohup node scripts/gate-ticket.cjs run <project>-<part> -- <command> > <result file> 2>&1 < /dev/null &`. Its last line is `<PART>_DONE <exit code>`. Started any other way, it dies with its shell.
 - A compile, `cargo build`, `zig build`, `cmake --build` or browser run in the turn's own shell is a defect even when it looks short: it holds build locks other windows wait on and runs outside the memory check. Only `cargo check` of a single crate and single-file syntax checks run in the turn; everything else is a gate window with its own target directory.
+- A gate label starts with the project's name and a dash (`<project>-<part>`). The gate orders turns and the dispatcher counts a peer's windows by that prefix, so an unprefixed label is invisible to both.
 - A label that already passed on its `GATE_TREE` prints CACHED and runs nothing. Set `GATE_FORCE=1` only when its code or its witness changed. Queue a window only on a tree that is final for it.
 - A rerun of a red check records its changed code or witness and the reason before a ticket exists; a launcher without that record queues nothing.
 - A file a detached window will execute is not edited while that window runs; commit the change and launch a new window on the new tree.
