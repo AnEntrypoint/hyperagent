@@ -109,7 +109,7 @@ struct Settings {
     double poll_ms = 10000;
     long long peak_sample_ms = 5000;
     double short_run_s = 300;
-    double slots = 2;
+    double slots = 3;
     double first_slot_mb = 2500;
     double second_slot_mb = 6000;
     double quick_slot_mb = 4000;
