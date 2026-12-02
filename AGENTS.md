@@ -67,6 +67,8 @@ launches `claude` from its own template; the model is supplied per launch. `/ses
 report each peer's launch `model`. A `ccbridge serve` built before the `model` parameter
 ignores it, so a saved model takes effect only after that server is restarted.
 
+The owner's chosen model for every peer is `claude-haiku-5-5`. The dispatcher passes it as the `model` argument of every `resume_project`, and a peer's model changes only at its turn end.
+
 `tests/orch_launch.sh` (ctest `orch_launch`) covers both with the fake claude, a temporary
 `ORCH_HOME` and port `ORCH_TEST_PORT` (default 18947): `HYPERAGENT_BUILD=<build dir> bash
 tests/orch_launch.sh`.
