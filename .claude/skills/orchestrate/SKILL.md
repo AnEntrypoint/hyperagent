@@ -97,6 +97,6 @@ The cycle is three calls: the read, every send in one message, every delivery ch
 
 ## Session start
 
-1. Run `hyperagent watch --first` and `node scripts/gate-wake.cjs` in the background (Bash run_in_background) and confirm both are alive. The watch exits on the first peer-finished line and the gate wake on the first ticket that leaves the gate; either wakes the dispatcher at once. Run the cycle, then start the one that exited again.
+1. Run `build/hyperagent watch --first` and `node scripts/gate-wake.cjs` in the background (Bash run_in_background) and confirm both are alive. The watch exits on the first peer-finished line and the gate wake on the first ticket that leaves the gate; either wakes the dispatcher at once. Run the cycle, then start the one that exited again.
 2. `CronList`; if the 5-minute cycle wake is missing, register it with `CronCreate` on minutes that are not 0 or 30. It is session-only.
 3. Never arm a Monitor. `ScheduleWakeup` is a one-shot fallback, not the loop.
