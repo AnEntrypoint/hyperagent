@@ -19,10 +19,13 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
-#include <unistd.h>
 #include <thread>
 #include <utility>
 #include <vector>
+
+#if !defined(_WIN32)
+#include <unistd.h>
+#endif
 
 #include "core/clock.hpp"
 #include "core/files.hpp"
@@ -117,8 +120,13 @@ struct Settings {
 
 std::string host_name()
 {
+#if defined(_WIN32)
+    const char* name = std::getenv("COMPUTERNAME");
+    return name != nullptr ? std::string(name) : std::string("unknown");
+#else
     char buffer[256] = {};
     return gethostname(buffer, sizeof buffer - 1) == 0 ? std::string(buffer) : std::string("unknown");
+#endif
 }
 
 Settings settings()
