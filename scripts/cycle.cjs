@@ -128,7 +128,7 @@ function peerLine(peer) {
 }
 
 let ticketCache;
-const gateTicketDir = process.env.GATE_TICKET_DIR || path.join(process.env.GATE_SCRATCH || path.join(process.env.HYPERAGENT_SCRATCH || path.resolve(__dirname, '..', '..', 'tmp'), 'gate'), 'tickets');
+const gateTicketDir = process.env.GATE_TICKET_DIR || path.join(process.env.GATE_SCRATCH || path.join(process.env.HYPERAGENT_SCRATCH || path.resolve(__dirname, '..', '..', 'tmp'), 'gate'), 'tickets-' + require('node:os').hostname());
 const readJsonFile = (file) => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return {}; } };
 const ticketRows = () => ticketCache ??= sh('node ' + path.join(__dirname, 'gate-ticket.cjs') + ' list').split('\n').filter(Boolean).map((file) => {
   const pid = file.replace(/.*-(\d+)\.json$/, '$1');

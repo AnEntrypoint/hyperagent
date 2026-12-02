@@ -4,7 +4,7 @@ const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 
 const SCRATCH = process.env.GATE_SCRATCH || path.join(process.env.HYPERAGENT_SCRATCH || path.resolve(__dirname, '..', '..', 'tmp'), 'gate');
-const TICKETS = path.join(SCRATCH, 'tickets');
+const TICKETS = process.env.GATE_TICKET_DIR || path.join(SCRATCH, 'tickets-' + require('node:os').hostname());
 
 const present = () => new Set(fs.readdirSync(TICKETS).filter((name) => name.endsWith('.json')));
 const labelOf = (name) => {
