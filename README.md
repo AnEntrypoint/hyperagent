@@ -52,8 +52,7 @@ hyperagent setup --parent DIR --home DIR --journal DIR --templates DIR --port PO
 
 ## Custom peer launch
 
-Put a ccbridge template in the directory passed to `--templates`, or set `CCBRIDGE_TEMPLATES`. A chlaude-compatible wrapper can export its own model and credentials outside the repository. Use `--model default` when resetting a saved peer model: hyperagent then leaves `AIRC_CLAUDE_MODEL` unset, the template appends no `--model`, and the wrapper's model choice is preserved. Never put an auth token in a template, manifest, log or report. `docs/chlaude-template.json` is an example.
-
+Put a ccbridge template in the directory passed to `--templates`, or set `CCBRIDGE_TEMPLATES`. A chlaude-compatible wrapper can export its own model and credentials outside the repository. Use `--model default` when resetting a saved peer model: hyperagent then leaves `AIRC_CLAUDE_MODEL` unset, the template appends no `--model`, and the wrapper's model choice is preserved. Never put an auth token in a template, manifest, log or report.
 ## Open
 
 ```sh

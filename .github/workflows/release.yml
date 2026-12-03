@@ -21,34 +21,23 @@ jobs:
             target: x64-linux
             triplet: x64-linux
             ext: tar.gz
-            optional: false
-            configure: ""
           - os: ubuntu-24.04-arm
             target: arm64-linux
             triplet: arm64-linux
             ext: tar.gz
-            optional: false
-            configure: ""
           - os: macos-latest
             target: arm64-macos
             triplet: arm64-osx
             ext: tar.gz
-            optional: false
-            configure: ""
           - os: macos-15-intel
             target: x64-macos
             triplet: x64-osx
             ext: tar.gz
-            optional: false
-            configure: ""
           - os: windows-latest
             target: x64-windows
             triplet: x64-windows-static
             ext: zip
-            optional: false
-            configure: ""
     runs-on: ${{ matrix.os }}
-    continue-on-error: ${{ matrix.optional }}
     timeout-minutes: 60
     defaults:
       run:
@@ -57,22 +46,32 @@ jobs:
       VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/.vcpkg-binary-cache
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 1
       - name: Version
         run: echo "HYPERAGENT_BUILD_VERSION=${GITHUB_SHA:0:7}" >> "$GITHUB_ENV"
-      - name: Prepare the vcpkg binary cache
-        run: mkdir -p "$VCPKG_DEFAULT_BINARY_CACHE"
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ${{ runner.temp }}/vcpkg
+          key: vcpkg-tool-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('vcpkg.json') }}
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
           path: ${{ env.VCPKG_DEFAULT_BINARY_CACHE }}
           key: vcpkg-${{ matrix.triplet }}-${{ hashFiles('vcpkg.json') }}
           restore-keys: vcpkg-${{ matrix.triplet }}-
-      - name: Fetch vcpkg at the manifest baseline
+      - name: Fetch and bootstrap vcpkg at the manifest baseline
         run: |
-          baseline=$(python3 -c "import json; print(json.load(open('vcpkg.json'))['builtin-baseline'])")
-          git clone --filter=blob:none https://github.com/microsoft/vcpkg.git "$RUNNER_TEMP/vcpkg"
-          git -C "$RUNNER_TEMP/vcpkg" checkout "$baseline"
-          if [ "$RUNNER_OS" = Windows ]; then "$RUNNER_TEMP/vcpkg/bootstrap-vcpkg.bat" -disableMetrics; else "$RUNNER_TEMP/vcpkg/bootstrap-vcpkg.sh" -disableMetrics; fi
-          echo "VCPKG_ROOT=$RUNNER_TEMP/vcpkg" >> "$GITHUB_ENV"
+          root="$RUNNER_TEMP/vcpkg"
+          if [ ! -f "$root/scripts/buildsystems/vcpkg.cmake" ]; then
+            baseline=$(python3 -c "import json; print(json.load(open('vcpkg.json'))['builtin-baseline'])")
+            git clone --filter=blob:none https://github.com/microsoft/vcpkg.git "$root"
+            git -C "$root" checkout "$baseline"
+          fi
+          if [ ! -x "$root/vcpkg" ] && [ ! -x "$root/vcpkg.exe" ]; then
+            if [ "$RUNNER_OS" = Windows ]; then "$root/bootstrap-vcpkg.bat" -disableMetrics; else "$root/bootstrap-vcpkg.sh" -disableMetrics; fi
+          fi
+          mkdir -p "$VCPKG_DEFAULT_BINARY_CACHE"
+          echo "VCPKG_ROOT=$root" >> "$GITHUB_ENV"
       - name: Configure
         run: >
           cmake -S . -B build
@@ -80,19 +79,15 @@ jobs:
           -DCMAKE_TOOLCHAIN_FILE="$VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake"
           -DVCPKG_TARGET_TRIPLET=${{ matrix.triplet }}
           -DHYPERAGENT_VERSION="$HYPERAGENT_BUILD_VERSION"
-          ${{ matrix.configure }}
       - name: Build
         run: cmake --build build --config Release --parallel
-      - name: Install into the shipped layout
+      - name: Package
         run: |
           layout="$RUNNER_TEMP/layout/hyperagent-${{ matrix.target }}"
           cmake --install build --config Release --prefix "$layout"
-          echo "LAYOUT=$layout" >> "$GITHUB_ENV"
-      - name: Package
-        run: |
           mkdir -p dist
           archive="hyperagent-${{ matrix.target }}.${{ matrix.ext }}"
-          binary="$LAYOUT/bin/hyperagent"
+          binary="$layout/bin/hyperagent"
           [ -e "$binary.exe" ] && binary="$binary.exe"
           if [ "${{ matrix.ext }}" = zip ]; then
             (cd "$RUNNER_TEMP/layout" && 7z a -tzip "$GITHUB_WORKSPACE/dist/$archive" "hyperagent-${{ matrix.target }}")
@@ -120,6 +115,8 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 1
       - name: Decide whether to publish
         id: head
         run: |
