@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+CACHE=/workspace/tools/cache
+LINKS=(
+  "/config/.cache/sccache sccache"
+  "/config/.cache/zig zig"
+  "/config/.cache/ccache ccache"
+  "/config/.cargo/registry cargo-registry"
+)
+
+mkdir -p "$CACHE"
+for pair in "${LINKS[@]}"; do
+  old=${pair% *}
+  new=${pair#* }
+  target="$CACHE/$new"
+  mkdir -p "$target" "$(dirname "$old")"
+  if [ -L "$old" ]; then
+    if [ "$(readlink "$old")" = "$target" ]; then
+      echo "ok   $old -> $target"
+      continue
+    fi
+    rm -f "$old"
+  elif [ -d "$old" ]; then
+    shopt -s dotglob nullglob
+    for item in "$old"/*; do
+      mv -n "$item" "$target"/
+    done
+    shopt -u dotglob nullglob
+    rmdir "$old" 2>/dev/null || echo "keep $old (not empty, left in place)"
+    [ -d "$old" ] && continue
+  fi
+  ln -s "$target" "$old"
+  echo "link $old -> $target"
+done
+npmrc=/config/.npmrc
+grep -q '^prefer-offline=true$' "$npmrc" 2>/dev/null || echo 'prefer-offline=true' >> "$npmrc"
+chmod 600 "$npmrc"
