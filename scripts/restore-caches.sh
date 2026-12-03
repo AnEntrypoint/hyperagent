@@ -36,3 +36,8 @@ done
 npmrc=/config/.npmrc
 grep -q '^prefer-offline=true$' "$npmrc" 2>/dev/null || echo 'prefer-offline=true' >> "$npmrc"
 chmod 600 "$npmrc"
+
+chromium_config="$HOME/.config/chromium"
+if [ -d "$chromium_config" ] && [ ! -w "$chromium_config" ]; then
+    mv "$chromium_config" "$chromium_config.unwritable-$(date +%s)" && mkdir -m 700 "$chromium_config"
+fi
