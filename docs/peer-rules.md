@@ -125,3 +125,7 @@ A window clears its own scratch when it ends: screenshots, shard results, fake m
 - Read narrowly: search before reading, read the tail of a log, and print only the lines a decision needs.
 - A queue file holds only open work. A finished item is deleted, not marked done; history is in git.
 - One build output per project and profile. Remove a per-commit or per-attempt copy in the step that stops needing it.
+
+## Other checkouts
+
+Another project's checkout is read only: use git show, git log or git archive into your own scratch. Never run checkout, restore, reset, stash or clean there, and never run a command with a "." pathspec outside your own repository.
