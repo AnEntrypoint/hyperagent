@@ -136,4 +136,4 @@ Run each new test file alone once, bounded, before queuing a window that include
 
 ## Red checks
 
-Commit the green witness before working on its red checks. When a red check still passes with its mutation applied, first print what the mutated code saw and ran, then change the mutation: a guess costs a full run. A probe is bounded with `timeout -s KILL`, and the stray scan of scratch runs after probes as well as after windows.
+Commit the green witness before working on its red checks. Commit a diagnostic as soon as it has run once, naming in the ledger what is still red; an hour of uncommitted chase is the defect. When a safeguard's line changes, search the red checks for its old text in the same commit. When a red check still passes with its mutation applied, first print what the mutated code saw and ran, then change the mutation: a guess costs a full run. A probe is bounded with `timeout -s KILL`, and the stray scan of scratch runs after probes as well as after windows.
