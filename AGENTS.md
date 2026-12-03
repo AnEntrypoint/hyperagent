@@ -84,3 +84,5 @@ hyperagent orchestrates the projects beside it. Peers are Claude Code (or codex,
 - Scratch build outputs (target/, build/) older than a day with no open handle and no gate ticket reference are regenerable and may be removed.
 
 - This host has GPUs: an NVIDIA GeForce RTX 3060 Laptop (`nvidia-smi`) and an AMD Radeon 680M (the first `vulkaninfo` device), with an X display at `:1`. A GPU capture or timing never waits for the owner: run it through the gate and log which adapter rendered.
+
+- GPU in browsers: playwriter gets the AMD 680M in hardware by default; for the NVIDIA RTX 3060 set GPU_CHROME_ICD=/etc/vulkan/icd.d/nvidia_icd.json on the launch (headed, DISPLAY :1), and log the adapter that rendered.
