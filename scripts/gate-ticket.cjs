@@ -136,7 +136,7 @@ function learnedMb(label) {
 }
 
 function expectedPeakMb(ticket) {
-    return ticket.learnedMb || peakOf(historyRows().filter((row) => row.peakMb > 0 && projectOf(row.label) === projectOf(ticket.label)).slice(-10));
+    return ticket.learnedMb || peakOf(historyRows().filter((row) => row.peakMb > 0 && projectOf(row.label) === projectOf(ticket.label)).slice(-3));
 }
 
 function headroomMb(running) {
