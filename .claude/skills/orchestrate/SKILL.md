@@ -44,9 +44,19 @@ A goal that spans stages or peers is driven from one file, `specs/<name>.md` (gi
 4. Act on the host lines and the ci lines: a red run on main goes to the top of its project's list in that cycle, and an in-progress run is left alone; nothing waits on CI.
 5. When the gate is the longest wait, read `gate-ticket.cjs history`: a part over about 30 minutes, a window rerun on an unchanged tree, builds that differ only by a probe, or an exclusive window that measures no time and fits in free memory is a defect that goes to the top of that peer's list.
 6. Commit and push every change in this repository. Leave untracked files that are not yours.
-7. Reply. One line when no turn ended and nothing was sent; otherwise only what changed: each dispatch with its reason, each push, each defect, each held item, each once.
+7. Reconcile `specs/decisions.md` (below), then reply. One line when no turn ended and nothing was sent; otherwise only what changed: each dispatch with its reason, each push, each defect, each once. A reply longer than one line ends with every open decision from the ledger, none omitted, or the words "No open decisions".
+8. Park: stop every ENDED peer whose next step waits on its own gate ticket or on nothing (`stop_peer`); its detached tickets keep running and `resume_project` brings it back. An idle session holds memory the gate needs.
 
 The cycle is three calls: the read, every send in one message, every delivery check in one body.
+
+## Decisions
+
+`specs/decisions.md` is the only list of decisions that wait for the owner, one line each: `- D<number> <date> <question> | options: ... | recommended: ... | blocks: ...`.
+
+- A decision that falls in the four owner categories is added in the cycle it arises. Anything else is decided by the dispatcher in that cycle and never enters the ledger.
+- The line is deleted in the cycle the decision is made, by the owner or by the dispatcher, and the outcome is written where the work reads it (spec, queue file or memory). A decided item never stays listed or is listed again.
+- A queue or spec item that waits for the owner names its `D<number>`. One without a number, or with a number no longer in the ledger, is reconciled in that cycle.
+- A message from the owner is checked against every open line before anything else is done with it.
 
 ## Sending
 - Every message to a peer is work: it names the next step and the push that step ends in. Never ask a peer a question that does not change work; a peer that needs a decision decides it and says so in its report.
@@ -98,6 +108,6 @@ The cycle is three calls: the read, every send in one message, every delivery ch
 ## Session start
 
 1. Run `build/hyperagent watch --first` and `node scripts/gate-wake.cjs` in the background (Bash run_in_background) and confirm both are alive. The watch exits on the first peer-finished line and the gate wake on the first ticket that leaves the gate; either wakes the dispatcher at once. Run the cycle, then start the one that exited again.
-2. `CronList`; if the 5-minute cycle wake is missing, register it with `CronCreate` on minutes that are not 0 or 30. It is session-only.
+2. `CronList`; if the fallback cycle wake is missing, register it with `CronCreate` every 20 minutes on minutes that are not 0 or 30. The watch and the gate wake drive the loop; a timed cycle that finds nothing is pure cost. It is session-only.
 3. After a sandbox restart, check that every peer folder is trusted in the harness config (AGENTS.md, owner settings) before the first `resume_project`; a peer that dies seconds after launch with an empty pane is the trust prompt.
 4. Never arm a Monitor. `ScheduleWakeup` is a one-shot fallback, not the loop.

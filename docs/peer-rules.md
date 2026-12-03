@@ -111,3 +111,17 @@ Cancelling a ticket also stops every process it started, so no witness is left h
 
 A window clears its own scratch when it ends: screenshots, shard results, fake media and logs the next step does not read. A project reports the size it leaves. Scratch of a dead session is removed once it is over a day old and nothing holds it open.
 - A witness build uses an iterate profile (no fat LTO, many codegen units); fat LTO and single codegen units belong to the release build in CI, since one such crate can hold several gigabytes for many minutes while every other window waits.
+
+## Browser tabs
+
+- A browser launch, restart or adoption reuses an existing blank page and never adds a second one. No script creates an about:blank page, or navigates a tab to it, to park or clear a view.
+- A window closes every page it opened, on every exit path, and leaves the browser's single remaining page. A page that keeps rendering after its window ends is a defect.
+- A browser witness ends by listing the browser's pages; more than one blank page, or a page the window opened and left, fails it.
+
+## Cost
+
+- Fetch once: toolchains, registries, compiler caches and downloaded archives live where a restart keeps them, are pinned by hash, and are shared across projects. A window that downloads or recompiles what an earlier one already had is a defect.
+- A compiler cache with no hits is a defect: report the cause with the cache statistics.
+- Read narrowly: search before reading, read the tail of a log, and print only the lines a decision needs.
+- A queue file holds only open work. A finished item is deleted, not marked done; history is in git.
+- One build output per project and profile. Remove a per-commit or per-attempt copy in the step that stops needing it.
