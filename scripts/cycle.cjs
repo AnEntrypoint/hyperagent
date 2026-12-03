@@ -105,7 +105,7 @@ const remoteHead = {
 
 const queueOf = (name) => {
   const file = path.join(root, 'specs/queue', name + '.md');
-  return fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split('\n').filter((line) => /^\d+\. /.test(line) && !/HELD/.test(line)) : [];
+  return fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split('\n').filter((line) => /^\d+\. /.test(line) && !/held for the owner/i.test(line)) : [];
 };
 
 function peerLine(peer) {
