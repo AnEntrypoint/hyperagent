@@ -106,3 +106,7 @@ A user-facing surface is not witnessed until a user can reach it: the witness st
 A script that wraps a witness exits with the witness's own status: a wrapper that exits 0 on a crash records a crashed window as passed, which is worse than a red one. A result that lacks a real witness outcome is rerun with GATE_FORCE=1, never accepted.
 
 Cancelling a ticket also stops every process it started, so no witness is left holding ports or a browser. Detached windows start in their own process group, and cancelling signals the group.
+
+## Scratch
+
+A window clears its own scratch when it ends: screenshots, shard results, fake media and logs the next step does not read. A project reports the size it leaves. Scratch of a dead session is removed once it is over a day old and nothing holds it open.
