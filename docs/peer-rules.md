@@ -129,3 +129,11 @@ A window clears its own scratch when it ends: screenshots, shard results, fake m
 ## Other checkouts
 
 Another project's checkout is read only: use git show, git log or git archive into your own scratch. Never run checkout, restore, reset, stash or clean there, and never run a command with a "." pathspec outside your own repository.
+
+## Tests and witnesses written fresh
+
+Run each new test file alone once, bounded, before queuing a window that includes it. A red check counts only when its test is green on the unmutated tree; a check that fails for any reason is vacuous. When a network test fails, reproduce it with the bare library before reading your own code. After killing a window or a pseudo-terminal host, scan the working directories under scratch for stray children (they start their own sessions) and stop them by PID. Verify the commit before launching a window, and read a tool's request schema before the first call to it. A browser run that needs the gate goes through it like any heavy window.
+
+## Red checks
+
+Commit the green witness before working on its red checks. When a red check still passes with its mutation applied, first print what the mutated code saw and ran, then change the mutation: a guess costs a full run. A probe is bounded with `timeout -s KILL`, and the stray scan of scratch runs after probes as well as after windows.
