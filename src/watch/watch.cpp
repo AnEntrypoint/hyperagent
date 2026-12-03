@@ -74,7 +74,7 @@ int run(const monitor::CommandOptions& options)
         orch::turn::follow_peers();
         for (const auto& event : watcher.poll()) {
             monitor::print_event(event, options.text);
-            if (options.first) {
+            if (options.first && event.value("event", std::string()) == "idle") {
                 return 0;
             }
         }

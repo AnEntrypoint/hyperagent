@@ -30,7 +30,7 @@ inline constexpr const char* tools_json = R"schema([
         },
         "harness": {
           "type": "string",
-          "description": "claude, claude-fable, codex, freebuff or opencode; defaults to the project's remembered harness"
+          "description": "claude, claude-fable, codex or freebuff; defaults to the project's remembered harness"
         },
         "model": {
           "type": "string",
@@ -82,7 +82,7 @@ inline constexpr const char* tools_json = R"schema([
         },
         "harness": {
           "type": "string",
-          "description": "claude, claude-fable, codex, freebuff or opencode; defaults to the project's remembered harness"
+          "description": "claude, claude-fable, codex or freebuff; defaults to the project's remembered harness"
         },
         "model": {
           "type": "string",
@@ -201,7 +201,7 @@ inline constexpr const char* tools_json = R"schema([
   },
   {
     "name": "resume_project",
-    "description": "Resume a project's conversation in claude, codex, freebuff or opencode. With no project it resumes the last project used; with no session_id it resumes that project's newest session. A specific project, harness or session_id can be given. Starts the airc server and peer as needed and optionally sends a prompt, returning the resumed session and the turn.",
+    "description": "Resume a project's conversation in claude, codex or freebuff. With no project it resumes the last project used; with no session_id it resumes that project's newest session. A specific project, harness or session_id can be given. Starts the airc server and peer as needed and optionally sends a prompt, returning the resumed session and the turn.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -219,7 +219,7 @@ inline constexpr const char* tools_json = R"schema([
         },
         "harness": {
           "type": "string",
-          "description": "claude, claude-fable, codex, freebuff or opencode; defaults to the project's remembered harness"
+          "description": "claude, claude-fable, codex or freebuff; defaults to the project's remembered harness"
         },
         "model": {
           "type": "string",
@@ -438,122 +438,9 @@ inline constexpr const char* tools_json = R"schema([
       ],
       "additionalProperties": false
     }
-  },
-  {
-    "name": "cycle",
-    "description": "Status board: each peer's state, git sync, queue and tickets, then the live gate tickets, the spec files and a host line. Same text as hyperagent cycle.",
-    "inputSchema": {
-      "type": "object",
-      "properties": {},
-      "additionalProperties": false
-    }
-  },
-  {
-    "name": "queue",
-    "description": "Queued items of one peer: the lines of specs/queue/<peer>.md that start with a number and a dot.",
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "peer": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "peer"
-      ],
-      "additionalProperties": false
-    }
-  },
-  {
-    "name": "sent",
-    "description": "Find a phrase in one peer's journal. Reports whether it was delivered and the text, tool and result records that followed it.",
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "peer": {
-          "type": "string"
-        },
-        "phrase": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "peer",
-        "phrase"
-      ],
-      "additionalProperties": false
-    }
-  },
-  {
-    "name": "specs",
-    "description": "List the spec files under specs/.",
-    "inputSchema": {
-      "type": "object",
-      "properties": {},
-      "additionalProperties": false
-    }
-  },
-  {
-    "name": "gate_run",
-    "description": "Start a gate ticket for a command and return at once with the ticket id, the result file and the log file. The ticket waits for its turn, runs the command detached and writes its result file when it ends.",
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "label": {
-          "type": "string",
-          "description": "owner-first label, for example thebird-build; the part before the first dash is the owner"
-        },
-        "command": {
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "minItems": 1
-        },
-        "tree": {
-          "type": "string",
-          "description": "tree id; a label that already passed on this tree is not run again unless force is set"
-        },
-        "exclusive": {
-          "type": "boolean"
-        },
-        "quick": {
-          "type": "boolean"
-        },
-        "min_mb": {
-          "type": "number"
-        },
-        "force": {
-          "type": "boolean"
-        }
-      },
-      "required": [
-        "label",
-        "command"
-      ],
-      "additionalProperties": false
-    }
-  },
-  {
-    "name": "gate_list",
-    "description": "Live gate tickets in turn order, one ticket file name per line.",
-    "inputSchema": {
-      "type": "object",
-      "properties": {},
-      "additionalProperties": false
-    }
-  },
-  {
-    "name": "gate_history",
-    "description": "Gate history per owner: windows, seconds waited and ran, and the longest run.",
-    "inputSchema": {
-      "type": "object",
-      "properties": {},
-      "additionalProperties": false
-    }
   }
 ])schema";
 
-inline constexpr const char* instructions = R"schema(Peer agents are project directories beside this one. list_projects launches nothing. start_projects starts only the names given and runs Claude Code in each project through airc. instruct and instruct_many prompt peers and return their turns; wait=false returns a turn_id for turn_result. resume_project continues a project's last conversation in claude, codex, freebuff or opencode (or a named one) after its peer stopped; list_project_sessions shows the candidates. Peers keep their conversation across prompts and stay alive until stop_peer or server_down. Every turn is journaled per session under .orch/projects; list_outputs, read_output and search_output are the MCP views, and resources under hyperagent://outputs read the same files. The peer monitor emits an idle event at turn end (trigger result or pane) with the whole last response; subscribe with resources/subscribe or subscriptions/listen (resourceSubscriptions, resourcesListChanged), follow logging/setLevel for notifications/message, and read hyperagent://events for the recent event stream. Run build/hyperagent watch locally for the same events as lines.)schema";
+inline constexpr const char* instructions = R"schema(Peer agents are project directories beside this one. list_projects launches nothing. start_projects starts only the names given and runs Claude Code in each project through airc. instruct and instruct_many prompt peers and return their turns; wait=false returns a turn_id for turn_result. resume_project continues a project's last conversation in claude, codex or freebuff (or a named one) after its peer stopped; list_project_sessions shows the candidates. Peers keep their conversation across prompts and stay alive until stop_peer or server_down. Every turn is journaled per session under .orch/projects; list_outputs, read_output and search_output are the MCP views, and resources under hyperagent://outputs read the same files. The peer monitor emits an idle event at turn end (trigger result or pane) with the whole last response; subscribe with resources/subscribe or subscriptions/listen (resourceSubscriptions, resourcesListChanged), follow logging/setLevel for notifications/message, and read hyperagent://events for the recent event stream. Run build/hyperagent watch locally for the same events as lines.)schema";
 
 }
