@@ -100,3 +100,9 @@ A restart or deploy is chained to the gate the same way as a push: `gate && rest
 ## Reachability
 
 A user-facing surface is not witnessed until a user can reach it: the witness starts from the app's first screen and gets there by clicks and keys alone, never by writing state, calling a module or opening a route directly. A surface that no control opens is a defect even when every direct check passes, and a witness that skips the path is itself the defect to fix.
+
+## Wrappers and cancellation
+
+A script that wraps a witness exits with the witness's own status: a wrapper that exits 0 on a crash records a crashed window as passed, which is worse than a red one. A result that lacks a real witness outcome is rerun with GATE_FORCE=1, never accepted.
+
+Cancelling a ticket also stops every process it started, so no witness is left holding ports or a browser. Detached windows start in their own process group, and cancelling signals the group.
