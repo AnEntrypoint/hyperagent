@@ -110,3 +110,4 @@ Cancelling a ticket also stops every process it started, so no witness is left h
 ## Scratch
 
 A window clears its own scratch when it ends: screenshots, shard results, fake media and logs the next step does not read. A project reports the size it leaves. Scratch of a dead session is removed once it is over a day old and nothing holds it open.
+- A witness build uses an iterate profile (no fat LTO, many codegen units); fat LTO and single codegen units belong to the release build in CI, since one such crate can hold several gigabytes for many minutes while every other window waits.
