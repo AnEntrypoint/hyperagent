@@ -53,6 +53,7 @@ The cycle is three calls: the read, every send in one message, every delivery ch
 
 `specs/decisions.md` is the only list of decisions that wait for the owner, one line each: `- D<number> <date> <question> | options: ... | recommended: ... | blocks: ...`.
 
+- A claim that the host or a tool cannot do something is checked on the host before anything is blocked or listed on it.
 - A decision that falls in the four owner categories is added in the cycle it arises. Anything else is decided by the dispatcher in that cycle and never enters the ledger.
 - The line is deleted in the cycle the decision is made, by the owner or by the dispatcher, and the outcome is written where the work reads it (spec, queue file or memory). A decided item never stays listed or is listed again.
 - A queue or spec item that waits for the owner names its `D<number>`. One without a number, or with a number no longer in the ledger, is reconciled in that cycle.
