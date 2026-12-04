@@ -285,7 +285,7 @@ const hostLines = async (procs) => {
     sh("free -m | awk 'NR==2{print $7}'"),
     sh('df --output=avail -BG ' + path.parse(root).root + ' | tail -1'),
     sh('df --output=avail -BG ' + path.dirname(root) + ' | tail -1'),
-    sh('curl -s -o /dev/null -m 6 -w "%{http_code}" https://api.anthropic.com/'),
+    sh('curl -s -o /dev/null -m 12 --retry 1 -w "%{http_code}" https://api.anthropic.com/'),
   ]);
   const columns = (vmstat.split('\n').at(-1) || '').trim().split(/\s+/);
   const swap = Number(columns[2] || 0);
