@@ -141,3 +141,7 @@ Commit the green witness before working on its red checks. Commit a diagnostic a
 ## Everything is on origin and live
 
 Work that exists only on this host is not saved, and work that is not on `main` is not live. Every commit is pushed to `main` at once by the repository's post-commit hook (to `wip/<branch>` if main refuses it). The window runs after the push and checks what is live; a red goes to the top of the list and is fixed forward in the next commit, never held back. If the hook is missing from a repository, install it before the next commit (push `HEAD:refs/heads/<branch>` in the background, never failing the commit). A repository ahead of origin is a defect for the top of its list.
+
+## Scheduled runs
+
+When a scheduled or daily run is red, read it at the start of the turn, before new work: a break (an offline start, a stale check) can sit behind it for hours.
