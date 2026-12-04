@@ -153,3 +153,7 @@ A commit reaches main at once, so before it run every test file that names a fun
 ## Browsers on a shared root
 
 A browser launched on the browser root shared with other projects has been seen to exit by itself about 5.5 minutes after launch, with a clean-exit mark; which process closes it is not established. Run witnesses on the project's own browser root (peer rules already require it); `GM_BROWSER_CWD=/config/workspace/hyperagent npm run browser:probe` in zellous-discord reproduces it.
+
+## npm installs
+
+Every `npm install` or `npm i` outside a project's own checkout carries `--prefix <folder>` (or runs with that folder as its working directory and a package.json in it): without it npm installs into the nearest parent that has a node_modules, and a trial install once removed and recreated the shared playwright folder in /config/workspace. Compare the parent folder before and after any install you have not run in that form.
