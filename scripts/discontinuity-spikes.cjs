@@ -24,7 +24,7 @@ for (const c1 of chanList.split(',').map(Number)) {
   for (let i = win; i < frames - win; i++) {
     const local = Math.sqrt(sumsq / win) + 1e-9;
     if (d2[i] > 8 * local && d2[i] > 0.02 && i - last > minGap) { spikes.push(i); last = i; }
-    sumsq += d2[i + win] * d2[i + win] - d2[i - win] * d2[i - win];
+    sumsq += d2[i] * d2[i] - d2[i - win] * d2[i - win];
   }
   const seconds = Math.ceil(frames / sr);
   const perSecond = new Array(seconds).fill(0);
