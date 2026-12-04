@@ -137,3 +137,7 @@ Run each new test file alone once, bounded, before queuing a window that include
 ## Red checks
 
 Commit the green witness before working on its red checks. Commit a diagnostic as soon as it has run once, naming in the ledger what is still red; an hour of uncommitted chase is the defect. When a safeguard's line changes, search the red checks for its old text in the same commit. When a red check still passes with its mutation applied, first print what the mutated code saw and ran, then change the mutation: a guess costs a full run. A probe is bounded with `timeout -s KILL`, and the stray scan of scratch runs after probes as well as after windows.
+
+## Everything is on origin
+
+Work that exists only on this host is not saved. Every commit is pushed to origin at once, to `wip/<branch>` by the repository's post-commit hook, so a lost host loses nothing; no workflow runs on a wip branch. `main` is pushed only through the window, because it deploys. If the hook is missing from a repository, install it before the next commit (push `HEAD:refs/heads/wip/<branch>`, in the background, never failing the commit). A repository whose `wip` branch trails its HEAD is a defect for the top of its list.
