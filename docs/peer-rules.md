@@ -49,10 +49,10 @@ Anything that waits, repeats or blocks is a defect, whatever the work.
 ## Two phases
 
 - Phase A: every change in one pass, code, docs and tests, no builds. Commit each change locally as you make it and list it in `docs/PENDING_VALIDATION.md` with its witness and its red check. A new item joins the open pass.
-- Phase B: one window on the final tree. Run every listed witness and the red checks that are due, fix what fails, and push as soon as everything that ran passed. Each green window is its own push. Never push a red tree or push to see what CI says; read a hosted run at most once.
-- Push policy (dispatcher decision, 2026-11-27): rebase onto origin/main immediately before each window, run the window on that rebased tree, and push right after it if it is green. There is no shared-tree lock. A push that finds origin moved during its window rebases and re-runs the window; it does not force.
-- A window covers the commits it ran on. A later commit that changes nothing the window reads does not void it: push the covered commits and leave the rest for the next window.
-- Commits ahead of origin with no window queued or running are a defect: queue their window.
+- Phase B: one window on the final tree. Run every listed witness and the red checks that are due, fix what fails, and record the result. Every commit is already on origin (post-commit hook), so the window checks what is live; a red goes to the top of the list and is fixed in the next commit. Read a hosted run at most once.
+- Push policy: every commit is pushed to origin main at once by the post-commit hook. A push that origin rejects because it moved rebases onto origin/main and pushes again; it never forces. There is no shared-tree lock.
+- A window covers the commits it ran on. A later commit does not void it; the next window covers the later commits.
+- Commits ahead of origin are a defect: the post-commit hook did not push them. Push them at once and fix the hook.
 - When the assignment points at a spec file, that file is the plan: read it in full, work your stages, and name what you need from another peer.
 
 ## The gate
@@ -88,7 +88,7 @@ No turn waits on CI: push and end the turn. The dispatcher reads each project's 
 
 ## Pushing
 
-A push is chained to a green gate with `&&`, never to a command that can fail unnoticed: commit and push only after the window's exit status is 0 on that exact tree. A red commit on origin is a defect to fix in the same turn and report.
+Every commit is pushed to origin main at once by the post-commit hook. A push that fails is reported, never hidden. A red commit on origin is fixed by the next commit in the same turn and reported; the window that verifies it runs after the push.
 
 ## Rollouts
 
@@ -140,7 +140,7 @@ Commit the green witness before working on its red checks. Commit a diagnostic a
 
 ## Everything is on origin and live
 
-Work that exists only on this host is not saved, and work that is not on `main` is not live. Every commit is pushed to `main` at once by the repository's post-commit hook (to `wip/<branch>` if main refuses it). The window runs after the push and checks what is live; a red goes to the top of the list and is fixed forward in the next commit, never held back. If the hook is missing from a repository, install it before the next commit (push `HEAD:refs/heads/<branch>` in the background, never failing the commit). A repository ahead of origin is a defect for the top of its list.
+Work that exists only on this host is not saved, and work that is not on `main` is not live. Every commit is pushed to `main` at once by the repository's post-commit hook (a refused push is reported; nothing goes to a branch). The window runs after the push and checks what is live; a red goes to the top of the list and is fixed forward in the next commit, never held back. If the hook is missing from a repository, install it before the next commit (push `HEAD:refs/heads/<branch>` in the background, never failing the commit). A repository ahead of origin is a defect for the top of its list.
 
 ## Scheduled runs
 

@@ -87,7 +87,7 @@ The cycle is three calls: the read, every send in one message, every delivery ch
 - A queue item held for an owner-supplied fact is not an idle peer: keep the file, end the turn, and resume its owner in the cycle the fact changes. Never poll.
 - A peer whose spec was verified DONE and whose queue is empty is not an idle peer: leave it ended and do not resume it for ranked work.
 - Answer a peer's question in the cycle it arrives, and give a blocked peer unblocked work. Answer the owner from evidence read now.
-- Every peer pushes each green window as it lands. A repository ahead of origin with no window queued is a defect for the top of its peer's list. Consolidate all progress: every green change is committed and pushed in the cycle it passes, including uncommitted work in a repository once its build is green.
+- Every commit is pushed to origin main at once by the repository's post-commit hook (`.git/hooks/post-commit`, which pushes `HEAD:main`). A repository ahead of origin is a defect for the top of its peer's list: push it and fix the hook. A repository without the hook is a defect: install it. Uncommitted work is committed once its build is green, and that commit is pushed at once.
 - A change you make in a peer's repository is committed there and named to its peer, with who made it and why; the peer's own gate pushes it.
 
 ## Keeping iterations short
