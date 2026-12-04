@@ -87,3 +87,4 @@ hyperagent orchestrates the projects beside it. Peers are Claude Code (or codex,
 
 - GPU in browsers: playwriter gets the AMD 680M in hardware by default; for the NVIDIA RTX 3060 set GPU_CHROME_ICD=/etc/vulkan/icd.d/nvidia_icd.json on the launch (headed, DISPLAY :1), and log the adapter that rendered.
 - An unwritable `$HOME/.config/chromium` (a root-owned one appears after some restarts) makes every direct Chromium launch die with `chrome_crashpad_handler: --database is required` and no DevTools port; `scripts/restore-caches.sh` moves it aside.
+- On this host the tool caches live under /config/.cache/tools (scripts/restore-caches.sh with HYPERAGENT_CACHE set); /workspace does not exist here.

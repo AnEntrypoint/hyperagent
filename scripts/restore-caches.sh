@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-CACHE=/workspace/tools/cache
+CACHE=${HYPERAGENT_CACHE:-/workspace/tools/cache}
 LINKS=(
   "/config/.cache/sccache sccache"
   "/config/.cache/zig zig"
