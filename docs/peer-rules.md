@@ -132,7 +132,7 @@ Another project's checkout is read only: use git show, git log or git archive in
 
 ## Tests and witnesses written fresh
 
-Run each new test file alone once, bounded, before queuing a window that includes it. A red check counts only when its test is green on the unmutated tree; a check that fails for any reason is vacuous. When a network test fails, reproduce it with the bare library before reading your own code. After killing a window or a pseudo-terminal host, scan the working directories under scratch for stray children (they start their own sessions) and stop them by PID. Verify the commit before launching a window, and read a tool's request schema before the first call to it. A browser run that needs the gate goes through it like any heavy window.
+Run each new test file alone once, bounded, before queuing a window that includes it. A red check counts only when its test is green on the unmutated tree; a check that fails for any reason is vacuous. When a network test fails, reproduce it with the bare library before reading your own code. Stop a server by the PID recorded when you started it; never pick processes to stop by port number or port range, because other projects and the peer transport listen there. After killing a window or a pseudo-terminal host, scan the working directories under scratch for stray children (they start their own sessions) and stop them by PID. Verify the commit before launching a window, and read a tool's request schema before the first call to it. A browser run that needs the gate goes through it like any heavy window.
 
 ## Red checks
 
