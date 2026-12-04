@@ -149,3 +149,7 @@ When a scheduled or daily run is red, read it at the start of the turn, before n
 ## Before every commit
 
 A commit reaches main at once, so before it run every test file that names a function you changed, not only the file you edited; a commit that breaks main is fixed in the next commit, before any other work.
+
+## Browsers on a shared root
+
+A browser launched on the browser root shared with other projects has been seen to exit by itself about 5.5 minutes after launch, with a clean-exit mark; which process closes it is not established. Run witnesses on the project's own browser root (peer rules already require it); `GM_BROWSER_CWD=/config/workspace/hyperagent npm run browser:probe` in zellous-discord reproduces it.
