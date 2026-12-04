@@ -145,3 +145,7 @@ Work that exists only on this host is not saved, and work that is not on `main` 
 ## Scheduled runs
 
 When a scheduled or daily run is red, read it at the start of the turn, before new work: a break (an offline start, a stale check) can sit behind it for hours.
+
+## Before every commit
+
+A commit reaches main at once, so before it run every test file that names a function you changed, not only the file you edited; a commit that breaks main is fixed in the next commit, before any other work.
