@@ -123,7 +123,9 @@ const stepOf = (label) => String(label).replace(/-[0-9a-f]{7,40}(-[0-9a-z]+)?$/,
 
 function lastRanSeconds(label) {
     const rows = historyRows().filter((row) => stepOf(row.label) === stepOf(label) && row.code === 0);
-    return rows.length ? rows[rows.length - 1].ran : 0;
+    if (rows.length) return rows[rows.length - 1].ran;
+    const recent = historyRows().filter((row) => projectOf(row.label) === projectOf(label) && row.code === 0).slice(-3).map((row) => row.ran).sort((a, b) => a - b);
+    return recent.length ? recent[Math.floor(recent.length / 2)] : 0;
 }
 
 const projectOf = (label) => String(label).split('-')[0];
