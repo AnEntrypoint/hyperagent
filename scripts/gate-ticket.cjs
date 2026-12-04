@@ -20,6 +20,8 @@ const SHORT_RUN_S = Number(process.env.GATE_SHORT_RUN_S || 300);
 const SETTLED_MS = Number(process.env.GATE_SETTLED_S || 180) * 1000;
 const SETTLED_GROWTH = 1.5;
 const HEAD_STARVE_MS = Number(process.env.GATE_HEAD_STARVE_S || 1800) * 1000;
+const EXCLUSIVE_STARVE_MS = Math.min(HEAD_STARVE_MS, Number(process.env.GATE_EXCLUSIVE_STARVE_S || 480) * 1000);
+const isStarving = (ticket) => Date.now() - ticket.arrival > (ticket.exclusive ? EXCLUSIVE_STARVE_MS : HEAD_STARVE_MS);
 const SLOTS = Number(process.env.GATE_SLOTS || 3);
 const FIRST_SLOT_MB = Number(process.env.GATE_FIRST_SLOT_MB || 2500);
 const SECOND_SLOT_MB = Number(process.env.GATE_SECOND_SLOT_MB || 6000);
@@ -179,7 +181,7 @@ function inTurn(tickets) {
     const queuedOwners = new Set();
     for (const ticket of tickets) {
         const owner = ownerOf(ticket.label);
-        const starving = !ticket.granted && Date.now() - ticket.arrival > HEAD_STARVE_MS;
+        const starving = !ticket.granted && isStarving(ticket);
         ticket.rank = ticket.granted ? 0 : starving ? 0.5 : queuedOwners.has(owner) ? 2 : 1;
         ticket.ownerLastTurn = ticket.rank === 1 ? last[owner] || 0 : ticket.rank === 0.5 ? ticket.arrival : 0;
         if (!ticket.granted) queuedOwners.add(owner);
@@ -232,7 +234,7 @@ function myTurn(name) {
     if (next?.name !== name) {
         if (!next || running.length === 0 || running.some((ticket) => ticket.exclusive) || !mine || mine.exclusive) return false;
         if (next.exclusive) return mine.lastRan > 0 && mine.lastRan <= SHORT_RUN_S && hostHasRoom(secondSlotNeedMb(mine) + headroomMb(running));
-        const headStarving = Date.now() - next.arrival > HEAD_STARVE_MS;
+        const headStarving = isStarving(next);
         const runningMb = running.reduce((sum, ticket) => sum + treeRssKb(ticket.pid) / 1024, 0);
         const headNeedsDrain = secondSlotNeedMb(next) + headroomMb(running) > availableMb() + runningMb;
         if (headStarving || headNeedsDrain || hostHasRoom(secondSlotNeedMb(next) + headroomMb(running))) return false;
