@@ -225,6 +225,10 @@ function keepsSlot(name) {
     return rank < SLOTS && !ahead.some((ticket) => ticket.exclusive);
 }
 
+function endsBeforeRunning(mine, running) {
+    return running.some((ticket) => ticket.lastRan - (Date.now() - ticket.granted) / 1000 >= mine.lastRan);
+}
+
 function myTurn(name) {
     const tickets = inTurn(liveTickets());
     const mine = tickets.find((ticket) => ticket.name === name);
@@ -235,7 +239,7 @@ function myTurn(name) {
     if (running.length >= SLOTS) return false;
     if (next?.name !== name) {
         if (!next || running.length === 0 || running.some((ticket) => ticket.exclusive) || !mine || mine.exclusive) return false;
-        if (next.exclusive) return mine.lastRan > 0 && mine.lastRan <= SHORT_RUN_S && hostHasRoom(secondSlotNeedMb(mine) + headroomMb(running));
+        if (next.exclusive) return mine.lastRan > 0 && mine.lastRan <= SHORT_RUN_S && (!isStarving(next) || endsBeforeRunning(mine, running)) && hostHasRoom(secondSlotNeedMb(mine) + headroomMb(running));
         const headStarving = isStarving(next);
         const runningMb = running.reduce((sum, ticket) => sum + treeRssKb(ticket.pid) / 1024, 0);
         const headNeedsDrain = secondSlotNeedMb(next) + headroomMb(running) > availableMb() + runningMb;
