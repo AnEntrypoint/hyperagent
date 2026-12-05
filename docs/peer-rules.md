@@ -107,6 +107,8 @@ A script that wraps a witness exits with the witness's own status: a wrapper tha
 
 Cancelling a ticket also stops every process it started, so no witness is left holding ports or a browser. Detached windows start in their own process group, and cancelling signals the group.
 
+A gate ticket never wraps a command that takes its own gate tickets. The wrapper holds a slot while its child waits, and an exclusive child waits for every ticket ahead of it, so the pair stalls until someone cancels it. Such a command runs bare, and each of its parts takes its own ticket.
+
 ## Scratch
 
 A window clears its own scratch when it ends: screenshots, shard results, fake media and logs the next step does not read. A project reports the size it leaves. Scratch of a dead session is removed once it is over a day old and nothing holds it open.
