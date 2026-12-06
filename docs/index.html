@@ -57,6 +57,26 @@
   <p><strong>You are the dispatcher. You decide; peers execute. Never leave a peer idle.</strong></p>
 </div>
 
+<h2>00 — Quick start</h2>
+<p>Install hyperagent with the one-command installer. The Claude Code CLI must be on PATH first;
+the installer verifies the release checksum, adds the launcher to PATH, registers the MCP server
+and prints the doctor report.</p>
+<pre>curl -fsSL https://raw.githubusercontent.com/AnEntrypoint/hyperagent-install/main/install.sh | sh</pre>
+<pre>irm https://raw.githubusercontent.com/AnEntrypoint/hyperagent-install/main/install.ps1 | iex</pre>
+<ol>
+  <li>Restart Claude Code so the MCP registration loads.</li>
+  <li>Put the repositories to orchestrate in the projects folder
+      (<code>~/.local/share/hyperagent/projects</code> by default), or run
+      <code>hyperagent setup --parent DIR</code> and restart Claude Code.</li>
+  <li>Start the dispatcher: <code>hyperagent open</code>.</li>
+  <li>Ask in plain language: <em>List my projects. Start project-a and project-b, then ask each
+      for its remaining work and current status.</em></li>
+</ol>
+<div class="box">
+  <p><strong>Verify:</strong> <code>hyperagent doctor</code> prints <code>DOCTOR_OK</code>.
+  From a source checkout, replace <code>hyperagent</code> with <code>build/hyperagent</code>.</p>
+</div>
+
 <h2>01 — Scope</h2>
 <p>This project opens as a Claude Code session with the <code>hyperagent</code> MCP server attached.
 The server starts peer Claude Code sessions in the projects beside this one, prompts them, and
@@ -67,7 +87,7 @@ session tree, so <code>ListAgents</code> and <code>SendMessage</code> never reac
 <h2>02 — Architecture</h2>
 <table>
   <tr><th>Direction</th><th>Mechanism</th><th>Result</th></tr>
-  <tr><td>Tool call</td><td>Claude Code calls <code>mcp__hyperagent__*</code>; the stdio server runs <code>build/hyperagent orch</code></td><td>one orchestration layer for MCP and CLI</td></tr>
+  <tr><td>Tool call</td><td>Claude Code calls <code>mcp__hyperagent__*</code>; the stdio server runs <code>hyperagent orch</code></td><td>one orchestration layer for MCP and CLI</td></tr>
   <tr><td>Prompt in</td><td>ccbridge writes the text into the peer's PTY with bracketed paste and Enter</td><td>the peer treats it as a human typing</td></tr>
   <tr><td>Reply out</td><td>airc reads the harness's own transcript, never the TUI screen</td><td>clean text with no spinner or ANSI damage</td></tr>
   <tr><td>Turn end</td><td>Claude's <code>system/turn_duration</code> record</td><td>one <code>e:</code> frame per turn</td></tr>
@@ -91,17 +111,14 @@ its context across dispatch cycles.</p>
   <tr><td><code>stop_peer</code> / <code>server_down</code></td><td>Retire one peer / stop the server and every peer.</td></tr>
 </table>
 <p>A turn that ends returns the peer's text with status <code>turn_end</code>. Any other status
-(<code>timeout</code>, <code>blocked</code>, <code>died</code>) returns the pane tail. Open the project with
-<code>build/hyperagent open</code> so a tool call gets a four-hour timeout; otherwise use <code>wait: false</code> and
-<code>turn_result</code>.</p>
+(<code>timeout</code>, <code>blocked</code>, <code>died</code>) returns the pane tail. Start the dispatcher with
+<code>hyperagent open</code> (<code>build/hyperagent open</code> from a checkout) so a tool call gets a four-hour
+timeout; otherwise use <code>wait: false</code> and <code>turn_result</code>.</p>
 
 <h2>04 — Projects</h2>
-<p>Every immediate subdirectory of the parent path is a candidate, except this folder and hidden
-directories. A directory counts when it is a git worktree or carries a project marker:
-<code>AGENTS.md</code>, <code>CLAUDE.md</code>, <code>package.json</code>, <code>pyproject.toml</code>,
-<code>Cargo.toml</code>, <code>go.mod</code>, <code>CMakeLists.txt</code>, <code>Makefile</code>,
-<code>requirements.txt</code>, <code>src/</code>, and similar. Pass <code>all: true</code> to include
-unmarked directories.</p>
+<p>Every immediate subdirectory of the parent path is a peer candidate, except this folder and
+hidden directories. Peer names are the directory names. Keep the folder to repositories you want
+orchestrated: everything visible in it can be started as a peer.</p>
 <p>Peer names are the project directory names. <code>start_projects</code> starts only the names the
 instruction gives; nothing launches implicitly. Peers stay alive between cycles, so start a name
 once. On first creation the server answers Claude Code's folder-trust dialog; pass
@@ -183,13 +200,16 @@ questions for the owner report. A timeout does not cancel the peer's turn: check
 <p>One line per peer: <strong>finished</strong>, <strong>open</strong>, <strong>blocked</strong>, and which held decisions it is waiting on.</p>
 
 <h2>10 — Open</h2>
-<pre>cd hyperagent
-build/hyperagent open</pre>
-<p><code>build/hyperagent open</code> starts Claude Code in this project and sets <code>MCP_TOOL_TIMEOUT=14400000</code>.
-The server is registered by <code>.mcp.json</code> and enabled by <code>.claude/settings.json</code>
-(<code>enabledMcpjsonServers</code>). Then run <code>/orchestrate</code>. The CLI equivalent is
-<code>build/hyperagent orch</code>: <code>projects</code>, <code>start NAME</code>, <code>prompt</code>,
-<code>fanout</code>, <code>status</code>, <code>pane</code>, <code>stop</code>, <code>down</code>.</p>
+<pre>hyperagent open</pre>
+<p><code>hyperagent open</code> sets <code>MCP_TOOL_TIMEOUT=14400000</code> and starts Claude Code in the
+configured projects folder. A source checkout uses <code>build/hyperagent open</code> and opens in the
+checkout root. The installed release registers the server at user scope; a checkout also registers it
+through <code>.mcp.json</code>, enabled by <code>.claude/settings.json</code>
+(<code>enabledMcpjsonServers</code>). In this checkout, drive the fleet with <code>/orchestrate</code>;
+with an installed release, talk to the dispatcher in plain language as the Quick start shows. The CLI equivalent is
+<code>hyperagent orch</code> (<code>build/hyperagent orch</code> from a checkout): <code>projects</code>,
+<code>start NAME</code>, <code>prompt</code>, <code>fanout</code>, <code>status</code>, <code>pane</code>,
+<code>stop</code>, <code>down</code>.</p>
 <p>The airc (ccbridge) source is the vendored <code>airc/</code> directory, built into <code>build/ccbridge</code>; <code>CCBRIDGE_BIN</code> overrides that binary, projects come from the parent
 folder (<code>ORCH_PARENT</code>), and the server listens on the port chosen by
 <code>hyperagent setup</code>; <code>hyperagent doctor</code> reports it
