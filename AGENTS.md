@@ -80,7 +80,7 @@ hyperagent orchestrates the projects beside it. Peers are Claude Code (or codex,
 
 ## Host facts: caches and scratch
 
-- /data/cache is a btrfs subvolume mount (@cache) and persists across sandbox restarts. /config is the sandbox home and is wiped by restarts.
+- /data/cache is a btrfs subvolume mount (@cache) that is read-only on this host, so it cannot hold new caches. /data/workspace persists across sandbox restarts and is where persistent caches go (tools/cache). /config is the sandbox home and is wiped by restarts.
 - Caches a restart loses live in /workspace/tools/cache (sccache, zig, ccache, the cargo registry). The old paths /config/.cache/sccache, /config/.cache/zig, /config/.cache/ccache and /config/.cargo/registry are symlinks into it. After a restart run `bash /workspace/hyperagent/scripts/restore-caches.sh`; it recreates the links and the npm `prefer-offline` setting, and is safe to rerun.
 - sccache hit rate counts per server lifetime, so a fresh server shows 0 hits. Identical compiles do hit (checked for C from a different directory). Misses come from: `-g` compiles (DWARF embeds the working directory, so copies of one tree never share, and SCCACHE_BASEDIRS does not fix it); Rust workspace path crates (the source path is in the metadata hash, so copies never share); bin, proc-macro and incremental crates (never cached). Keep one checkout per tree to get sharing.
 - Scratch build outputs (target/, build/) older than a day with no open handle and no gate ticket reference are regenerable and may be removed.
