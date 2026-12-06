@@ -69,6 +69,8 @@ hyperagent orchestrates the projects beside it. Peers are Claude Code (or codex,
 - Chromium aborts when its HOME is not writable. Browsers go through the gm wrapper at `/config/.local/bin/chrome` (sets `--no-sandbox`, HOME under `/workspace/tmp/gm/chrome-home`). Never launch `/usr/bin/chromium-browser` directly.
 - The per-user inotify limit is 128 instances. `scripts/gate-wake.cjs` polls every 2 s when it cannot watch.
 - C++ dependencies come from the vcpkg checkout at `/workspace/tools/vcpkg`; there is no root (sudo is blocked), so `build/` is configured with that toolchain file.
+- sqlite.org answers 502 through the network proxy; the same sqlite-autoconf archive with a matching SHA512 sits at fossies.org/linux/misc/, and vcpkg accepts it once placed in its downloads directory.
+- `mv` is uutils coreutils 0.12.0: `-h` prints help and exits 0 instead of preserving a symlink, so rename helpers try `mv -T` or remove the destination first.
 - Rust builds go through sccache (`RUSTC_WRAPPER`, cache at `/config/.cache/sccache`). Cargo goes through the slot shim `/config/.local/bin/cargo`.
 - A reboot can remove `/config/.gmnew`, the no-sandbox chrome wrapper and peer folder-trust entries. Recreate them; only `/workspace` persists.
 - GitHub pushes authenticate through gh: `git -c credential.helper= -c credential.helper='!gh auth git-credential' push`.
