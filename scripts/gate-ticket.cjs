@@ -297,7 +297,7 @@ async function run(args) {
     clearInterval(sampler);
     const seconds = (from, to) => Math.round((to - from) / 1000);
     fs.mkdirSync(path.dirname(HISTORY), { recursive: true });
-    fs.appendFileSync(HISTORY, JSON.stringify({ label, tree: ticket.tree, waited: seconds(ticket.arrival, granted), ran: seconds(granted, Date.now()), peakMb: Math.round(peak.kb / 1024), code, ended: new Date().toISOString() }) + '\n');
+    fs.appendFileSync(HISTORY, JSON.stringify({ label, command: command.join(" ").slice(0, 300), tree: ticket.tree, waited: seconds(ticket.arrival, granted), ran: seconds(granted, Date.now()), peakMb: Math.round(peak.kb / 1024), code, ended: new Date().toISOString() }) + '\n');
     process.exit(code);
 }
 
