@@ -1,5 +1,6 @@
 #include "cli/setup.hpp"
 
+#include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
@@ -207,6 +208,7 @@ void run_setup(const Options& options)
         std::cout << "setup ok parent=" << manifest.parent << " port=" << manifest.port
                   << " home=" << manifest.orch_home << " journal=" << manifest.journal
                   << " templates=" << manifest.templates << "\n";
+        std::cout << "peers are the immediate subdirectories of " << manifest.parent << "\n";
         std::cout << "restart Claude Code so the MCP registration takes effect\n";
     } catch (const std::exception& failure) {
         std::cerr << "SETUP_FAIL " << failure.what() << "\n";
@@ -322,6 +324,33 @@ bool templates_valid(const fs::path& directory)
     return found;
 }
 
+bool visible_project_directory(const fs::directory_entry& entry)
+{
+    std::error_code error;
+    if (!entry.is_directory(error) || error) {
+        return false;
+    }
+    const auto leaf = entry.path().filename().string();
+    return !leaf.empty() && leaf.front() != '.';
+}
+
+std::size_t project_count(const fs::path& parent, const std::string& root)
+{
+    std::size_t count = 0;
+    std::error_code error;
+    for (fs::directory_iterator entries(parent, error);
+         !error && entries != fs::directory_iterator(); entries.increment(error)) {
+        if (!visible_project_directory(*entries)) {
+            continue;
+        }
+        if (core::paths::resolve(entries->path()) == fs::path(root)) {
+            continue;
+        }
+        ++count;
+    }
+    return count;
+}
+
 bool model_environment_clean()
 {
     if (orch::config::claude_model_setting()) {
@@ -373,6 +402,12 @@ int run_doctor(const Options& options)
         if (!fs::is_directory(directory, ignored)) {
             return fail("missing directory " + directory);
         }
+    }
+    const auto projects = project_count(parent, manifest->root);
+    std::cout << "projects=" << projects << " in " << parent.string() << "\n";
+    if (projects == 0) {
+        std::cout << "hint: put the repositories to orchestrate in " << parent.string()
+                  << " or rerun hyperagent setup --parent DIR\n";
     }
     if (!fs::is_regular_file(manifest->ccbridge_bin, ignored)) {
         return fail("ccbridge binary missing " + manifest->ccbridge_bin);
