@@ -8,7 +8,7 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const peersFile = [process.env.HYPERAGENT_PEERS, path.join(__dirname, 'peers.local.json'), path.join(__dirname, 'peers.json')].find((file) => file && fs.existsSync(file));
 const peers = peersFile ? JSON.parse(fs.readFileSync(peersFile, 'utf8')) : [];
-const cacheDir = process.env.CYCLE_CACHE_DIR || '/workspace/tmp/cycle-cache';
+const cacheDir = process.env.CYCLE_CACHE_DIR || path.join(os.tmpdir(), 'hyperagent-cycle-cache');
 const FETCH_TTL = 15 * 60 * 1000;
 const CI_TTL = 5 * 60 * 1000;
 const WORKFLOW_TTL = 24 * 60 * 60 * 1000;

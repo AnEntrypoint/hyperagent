@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-CACHE=${HYPERAGENT_CACHE:-/workspace/tools/cache}
+CACHE=${HYPERAGENT_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/hyperagent-cache}
 LINKS=(
-  "/config/.cache/sccache sccache"
-  "/config/.cache/zig zig"
-  "/config/.cache/ccache ccache"
-  "/config/.cargo/registry cargo-registry"
+  "$HOME/.cache/sccache sccache"
+  "$HOME/.cache/zig zig"
+  "$HOME/.cache/ccache ccache"
+  "$HOME/.cargo/registry cargo-registry"
 )
 
 mkdir -p "$CACHE"
@@ -33,7 +33,7 @@ for pair in "${LINKS[@]}"; do
   ln -s "$target" "$old"
   echo "link $old -> $target"
 done
-npmrc=/config/.npmrc
+npmrc=$HOME/.npmrc
 grep -q '^prefer-offline=true$' "$npmrc" 2>/dev/null || echo 'prefer-offline=true' >> "$npmrc"
 chmod 600 "$npmrc"
 

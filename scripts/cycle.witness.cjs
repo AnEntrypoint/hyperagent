@@ -139,7 +139,7 @@ const browserServer = await serve([
 const browserPort = browserServer.address().port;
 
 fs.symlinkSync(process.execPath, path.join(bin, 'chromium-fake'));
-const chrome = cp.spawn(path.join(bin, 'chromium-fake'), ['-e', 'setInterval(() => {}, 1000)', '--', '--remote-debugging-port=' + browserPort, '--user-data-dir=/workspace/tmp/proj/chrome-profile'], { stdio: 'ignore' });
+const chrome = cp.spawn(path.join(bin, 'chromium-fake'), ['-e', 'setInterval(() => {}, 1000)', '--', '--remote-debugging-port=' + browserPort, '--user-data-dir=' + path.join(fixture, 'proj')], { stdio: 'ignore' });
 const ticket = cp.spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)', '--', 'run', 'peerE-x'], { stdio: 'ignore' });
 
 const baseEnv = {

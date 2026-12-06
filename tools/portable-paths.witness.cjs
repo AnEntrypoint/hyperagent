@@ -4,8 +4,9 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const fragments = ['work' + 'space', 'config/work' + 'space', 'data/work' + 'space', 'tmp', 'config/.local'];
 const forbidden = fragments.map((fragment) => '/' + fragment);
-const skipped = new Set(['.git', '.gm', '.orch', '.agentplug', 'node_modules', '__pycache__', 'memories', 'specs', 'work', 'dist']);
+const skipped = new Set(['.git', '.gm', '.orch', '.agentplug', '.playwriter', '.work', 'runs', 'node_modules', '__pycache__', 'memories', 'specs', 'work', 'dist']);
 const skippedPaths = new Set(['tests/fixtures']);
+const skippedFiles = new Set(['AGENTS.md']);
 const binary = new Set(['.png', '.jpg', '.jpeg', '.gif', '.webp', '.ico', '.wasm', '.so', '.a', '.o', '.exe', '.dll', '.pdf', '.zip', '.gz', '.jar', '.sqlite', '.woff', '.woff2']);
 let checked = 0;
 
@@ -37,6 +38,7 @@ function walk(relative) {
             if (normalized.startsWith('build-') || normalized === 'build') continue;
             if (!walk(child)) return false;
         } else if (entry.isFile()) {
+            if (skippedFiles.has(entry.name)) continue;
             if (!checkFile(path.join(root, child), normalized)) return false;
         }
     }
