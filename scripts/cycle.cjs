@@ -19,6 +19,7 @@ const BLANK_PAGES = new Set(['about:blank', 'chrome://newtab/', 'chrome://new-ta
 const queueItem = /^(?:\d+\.|-) /;
 const queueDone = /^(?:\d+\.|-) DONE\b/;
 const ownerDecision = /owner decision|held for the owner|owner agrees/i;
+const decidedItem = /^(?:\d+\.|-) Decided by the owner\b/;
 const systemProcesses = /s6|dbus|gvfs|xfce|Xvfb|ssh-agent|gpg-agent|at-spi|dconf|udisks|crashpad|tumbler|gate-ticket\.cjs|gate-wake\.cjs|hyperagent watch|ccbridge serve|hyperagent orch p/;
 
 const serverJournal = () => {
@@ -251,7 +252,7 @@ const decisionOrphans = () => {
   return fs.readdirSync(dir).filter((name) => name.endsWith('.md')).sort().flatMap((file) => {
     const peer = file.slice(0, -3);
     return queueLines(peer)
-      .filter((line) => queueItem.test(line) && !queueDone.test(line) && ownerDecision.test(line))
+      .filter((line) => queueItem.test(line) && !queueDone.test(line) && !decidedItem.test(line) && ownerDecision.test(line))
       .filter((line) => ![...line.matchAll(/\bD(\d+)\b/g)].some((match) => known.has(match[1])))
       .map((line) => 'decision-orphan ' + peer + ': ' + oneLine(line, 120));
   });
