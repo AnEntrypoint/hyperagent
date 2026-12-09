@@ -163,3 +163,11 @@ Every `npm install` or `npm i` outside a project's own checkout carries `--prefi
 ## One run, then fix
 
 Implement everything we can in one run, then fix everything that broke. Implement all items with no build or test between them. Then run one verification pass over the whole set, fix what it shows, and run one more pass. Build load is paid twice per run, never once per item.
+
+## Ending a turn
+
+End a turn only when your queue is empty, or every item left waits on a gate ticket you started in this turn. A window you started is read by its result file, not by a loop or a sleep. A turn that ends with unblocked work open is a defect: the dispatcher resends the whole list, and a repeated early end goes to the top of your list.
+
+## Stopping a window
+
+Stop a window you started by its own pid, and say so in the report. A window left running after its turn ends holds a gate slot for every other project.
