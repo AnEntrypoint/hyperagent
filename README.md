@@ -144,7 +144,7 @@ Peers are not Claude sessions in this session tree, so `ListAgents` and `SendMes
 
 ## Portable release, no build tools
 
-`scripts/fetch-release.sh [tag]` downloads the CI build for this machine (`x64-linux`, `arm64-linux`, `x64-macos`, `arm64-macos`), checks it against `SHA256SUMS`, and installs it under `build/release`. Nothing else is needed: no compiler packages and no system libraries. CI publishes every push to `main` as `latest`, so the next `fetch-release.sh` picks up the newest build.
+`scripts/fetch-release.sh [tag]` downloads the CI build for this machine (`x64-linux`, `arm64-linux`, `x64-macos`, `arm64-macos`), checks it against `SHA256SUMS`, and installs it under `build/release`. Nothing else is needed: no compiler packages and no system libraries. CI publishes every push to `main` as `latest`, so the next `fetch-release.sh` picks up the newest build. The MCP launcher `scripts/hyperagent-mcp.sh` runs this fetch by itself when no binary is under `build/`, so a fresh checkout starts without a manual step.
 
 ## Source build
 
