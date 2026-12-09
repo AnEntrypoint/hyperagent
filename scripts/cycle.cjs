@@ -192,7 +192,7 @@ const peerRow = async (peer, live, tickets, fetchState) => {
   const aheadText = !exists ? '' : peer.remote === 'ls-remote' ? (head === origin ? '0' : '?') : ahead;
   const text = oneLine(lastText?.text, 120);
   const line = [peer.name, state, 'last=' + ageOf(last), 'HEAD=' + head, 'origin=' + origin, 'ahead=' + aheadText, 'dirty=' + dirty, 'queue=' + queued, 'tickets=' + ticketCount].join(' ') + (text ? ' | ' + text : '');
-  return { name: peer.name, state, line, queued, tickets: ticketCount, parked: Boolean(session) && !session.busy && ended };
+  return { name: peer.name, state, line, queued, tickets: ticketCount, parked: Boolean(session) && !session.busy && ended && (queued === 0 || ticketCount > 0) };
 };
 
 const repoOf = async (cwd) => (/github\.com[/:]([^/]+\/[^/.\s]+)/.exec(await sh('git remote get-url origin', cwd)) || [])[1];
