@@ -159,3 +159,7 @@ A browser launched on the browser root shared with other projects has been seen 
 ## npm installs
 
 Every `npm install` or `npm i` outside a project's own checkout carries `--prefix <folder>` (or runs with that folder as its working directory and a package.json in it): without it npm installs into the nearest parent that has a node_modules, and a trial install once removed and recreated the shared playwright folder in the shared browser root. Compare the parent folder before and after any install you have not run in that form.
+
+## One run, then fix
+
+Implement everything we can in one run, then fix everything that broke. Implement all items with no build or test between them. Then run one verification pass over the whole set, fix what it shows, and run one more pass. Build load is paid twice per run, never once per item.
