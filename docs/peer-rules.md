@@ -171,3 +171,7 @@ End a turn only when your queue is empty, or every item left waits on a gate tic
 ## Stopping a window
 
 Stop a window you started by its own pid, and say so in the report. A window left running after its turn ends holds a gate slot for every other project.
+
+## GPU matrix
+
+This host has two GPUs: an AMD integrated GPU and an NVIDIA discrete GPU. Pick one per run with the Vulkan loader: `VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/radeon_icd.json` for the AMD GPU, `VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/nvidia_icd.json` for the NVIDIA GPU. A GPU witness runs once on each GPU and passes on both. If the NVIDIA ICD reports no device, record that line in the witness and fail the GPU row; do not drop it.
