@@ -269,8 +269,15 @@ async function run(args) {
     const { name, ticket } = takeTicket(process.pid, label);
     const file = path.join(TICKET_DIR, name);
     process.on('exit', () => fs.rmSync(file, { force: true }));
-    process.on('SIGINT', () => process.exit(130));
-    process.on('SIGTERM', () => process.exit(143));
+    const step = command.join(' ').slice(0, 200);
+    let running = null;
+    const onSignal = (signal) => {
+        console.error('gate: ' + label + ' stopped by ' + signal + ' while its step ran: ' + step);
+        if (running) running.kill(signal);
+        process.exit(signal === 'SIGINT' ? 130 : 143);
+    };
+    process.on('SIGINT', () => onSignal('SIGINT'));
+    process.on('SIGTERM', () => onSignal('SIGTERM'));
     process.on('SIGHUP', () => {});
     const held = { ticket };
     keepTicket(file, () => held.ticket);
@@ -291,9 +298,17 @@ async function run(args) {
     fs.writeFileSync(LAST_TURNS, JSON.stringify({ ...readJson(LAST_TURNS, {}), [ownerOf(label)]: granted }) + '\n');
     console.log('GRANTED ' + label + ' ' + name.slice(0, 15));
     const child = spawn(command[0], command.slice(1), { stdio: 'inherit' });
+    running = child;
     const peak = { kb: 0 };
     const sampler = setInterval(() => { peak.kb = Math.max(peak.kb, treeRssKb(child.pid)); }, PEAK_SAMPLE_MS);
-    const code = await new Promise((resolve) => child.on('exit', (status) => resolve(status ?? 1)));
+    const outcome = await new Promise((resolve) => {
+        child.on('error', (error) => resolve({ status: 127, signal: null, detail: error.message }));
+        child.on('exit', (status, signal) => resolve({ status, signal, detail: null }));
+    });
+    const code = outcome.status ?? (outcome.signal ? 128 : 1);
+    if (outcome.detail) console.error('gate: ' + label + ' failed to start its step (' + outcome.detail + '): ' + step);
+    else if (outcome.signal) console.error('gate: ' + label + ' failed: its step was killed by ' + outcome.signal + ': ' + step);
+    else if (code !== 0) console.error('gate: ' + label + ' failed with exit ' + code + ': ' + step);
     clearInterval(sampler);
     const seconds = (from, to) => Math.round((to - from) / 1000);
     fs.mkdirSync(path.dirname(HISTORY), { recursive: true });
