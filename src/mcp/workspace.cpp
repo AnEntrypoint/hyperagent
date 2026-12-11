@@ -342,23 +342,26 @@ std::vector<std::string> queue_names()
 
 std::vector<std::string> peer_names()
 {
-    std::set<std::string> names;
+    std::set<std::string> saved;
     for (const auto& entry : peer_entries()) {
         const std::string name = text_of(core::json::member(&entry, "name"));
         if (!name.empty()) {
-            names.insert(name);
+            saved.insert(name);
         }
     }
+    std::set<std::string> unsaved_projects;
     try {
         for (const auto& project : orch::list_projects()) {
             const std::string name = text_of(core::json::member(&project, "name"));
-            if (!name.empty()) {
-                names.insert(name);
+            if (!name.empty() && saved.count(name) == 0) {
+                unsaved_projects.insert(name);
             }
         }
     } catch (const std::exception&) {
     }
-    return {names.begin(), names.end()};
+    std::vector<std::string> saved_first(saved.begin(), saved.end());
+    saved_first.insert(saved_first.end(), unsaved_projects.begin(), unsaved_projects.end());
+    return saved_first;
 }
 
 std::vector<std::string> saved_session_ids(const std::optional<std::string>& peer)

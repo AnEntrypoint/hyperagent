@@ -136,6 +136,14 @@ add_test(NAME fresh_session
     COMMAND ${CMAKE_COMMAND} -E env HYPERAGENT_BUILD=${CMAKE_BINARY_DIR}
         bash ${CMAKE_CURRENT_SOURCE_DIR}/tests/fresh_session.sh)
 set_tests_properties(fresh_session PROPERTIES TIMEOUT 180)
+
+find_program(NODE_EXECUTABLE node)
+if(NODE_EXECUTABLE)
+add_test(NAME mcp_native
+    COMMAND ${CMAKE_COMMAND} -E env HYPERAGENT_BUILD=${CMAKE_BINARY_DIR}
+        ${NODE_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/mcp_native.witness.cjs)
+set_tests_properties(mcp_native PROPERTIES TIMEOUT 120)
+endif()
 endif()
 
 install(TARGETS hyperagent RUNTIME DESTINATION bin)

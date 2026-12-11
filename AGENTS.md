@@ -20,6 +20,7 @@ hyperagent orchestrates the projects beside it. Peers are Claude Code (or codex,
 - In `hyperagent mcp` stdout is the JSON-RPC channel. Tool handlers never print to stdout; only the launcher and diagnostics write to stderr.
 - Tools outside the synchronous set run on worker threads, so responses to concurrent calls arrive in completion order; ids correlate them.
 - At EOF in-flight tools get a 2 s grace before cancellation.
+- MCP completion refs name only prompts and resource templates, so `completion/complete` completes tool arguments (`name`, `names`, `project`, `peer`, `session_id`, `spec`, `queue`) by argument name under any ref. Peer completions list the saved peers (peers file) before other projects, so the 100-value cap never drops a saved peer.
 - `stop_peer` during an outstanding background turn: airc keeps the turn's WebSocket open after `DELETE /sessions/{name}`. The turn polls the hub every 5 s (`hub_stopped` in `src/orch/turn.cpp`) and ends as `stopped`, releasing `.orch/locks/<name>.lock`.
 - Closing the MCP stdin leaves the ccbridge running. Stop it by the PID in `$ORCH_HOME/server.pid` and its children, never by name.
 

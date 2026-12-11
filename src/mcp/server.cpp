@@ -17,6 +17,7 @@
 #include "core/paths.hpp"
 #include "core/text.hpp"
 #include "mcp/args.hpp"
+#include "mcp/completion.hpp"
 #include "mcp/events.hpp"
 #include "mcp/outputs.hpp"
 #include "mcp/prompts.hpp"
@@ -124,6 +125,7 @@ Value capabilities()
     return object_of({{"tools", object_of({{"listChanged", false}})},
                       {"resources", object_of({{"subscribe", true}, {"listChanged", true}})},
                       {"prompts", object_of({{"listChanged", false}})},
+                      {"completions", Value::object()},
                       {"logging", Value::object()}});
 }
 
@@ -598,6 +600,15 @@ void Server::handle(const Value& message)
         need_object();
         try {
             send(response(request_id, prompts::get(text_arg(params, "name"))));
+        } catch (const ToolFailure& failure) {
+            send(failure_response(request_id, invalid_params, failure.what()));
+        }
+        return;
+    }
+    if (method == "completion/complete") {
+        need_object();
+        try {
+            send(response(request_id, completion::complete(params)));
         } catch (const ToolFailure& failure) {
             send(failure_response(request_id, invalid_params, failure.what()));
         }
