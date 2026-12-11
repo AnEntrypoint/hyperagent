@@ -3,6 +3,7 @@
 #include <map>
 #include <set>
 
+#include "mcp/decisions.hpp"
 #include "mcp/outputs.hpp"
 #include "mcp/peers.hpp"
 #include "mcp/schema.hpp"
@@ -30,6 +31,16 @@ const std::map<std::string, Handler>& handlers()
         {"list_outputs", outputs::list_outputs},
         {"read_output", outputs::read_output},
         {"search_output", outputs::search_output},
+        {"ask_owner", decisions::ask_owner},
+    };
+    return table;
+}
+
+const std::map<std::string, Handler>& task_starters()
+{
+    static const std::map<std::string, Handler> table{
+        {"instruct", peers::instruct_task},
+        {"resume_project", peers::resume_project_task},
     };
     return table;
 }
@@ -57,6 +68,16 @@ bool is_synchronous(const std::string& name)
 std::string call(const std::string& name, const Value& args)
 {
     return handlers().at(name)(args);
+}
+
+bool runs_as_task(const std::string& name)
+{
+    return task_starters().count(name) != 0;
+}
+
+std::string start_task(const std::string& name, const Value& args)
+{
+    return task_starters().at(name)(args);
 }
 
 }

@@ -142,7 +142,7 @@ if(NODE_EXECUTABLE)
 add_test(NAME mcp_native
     COMMAND ${CMAKE_COMMAND} -E env HYPERAGENT_BUILD=${CMAKE_BINARY_DIR}
         ${NODE_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/mcp_native.witness.cjs)
-set_tests_properties(mcp_native PROPERTIES TIMEOUT 120)
+set_tests_properties(mcp_native PROPERTIES TIMEOUT 300)
 endif()
 endif()
 

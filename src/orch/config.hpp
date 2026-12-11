@@ -16,6 +16,7 @@ inline constexpr double prompt_retry_after = 12.0;
 inline constexpr int prompt_retries = 2;
 inline constexpr double local_command_settle = 5.0;
 inline constexpr double poll_interval = 5.0;
+inline constexpr double cancel_check_interval = 0.5;
 inline constexpr std::string_view default_harness = "claude";
 inline constexpr std::string_view saved_model_reset = "default";
 inline constexpr std::string_view default_host = "127.0.0.1";

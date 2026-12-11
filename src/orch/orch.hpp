@@ -1,6 +1,8 @@
 #pragma once
 
+#include <atomic>
 #include <cstddef>
+#include <memory>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -28,6 +30,7 @@ struct TurnOptions {
     Timing timing;
     bool tools = false;
     bool trust = true;
+    std::shared_ptr<std::atomic<bool>> cancelled;
 };
 
 struct ProjectSelector {

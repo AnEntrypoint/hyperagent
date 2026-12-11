@@ -105,6 +105,9 @@ inline constexpr const char* tools_json = R"schema([
         "prompt"
       ],
       "additionalProperties": false
+    },
+    "execution": {
+      "taskSupport": "optional"
     }
   },
   {
@@ -182,7 +185,7 @@ inline constexpr const char* tools_json = R"schema([
   },
   {
     "name": "turn_result",
-    "description": "Read a background turn started by instruct or instruct_many with wait=false.",
+    "description": "Read a background turn started by instruct, instruct_many or resume_project with wait=false. A turn_id is also a task id for tasks/get, tasks/result and tasks/cancel.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -251,6 +254,9 @@ inline constexpr const char* tools_json = R"schema([
         }
       },
       "additionalProperties": false
+    },
+    "execution": {
+      "taskSupport": "optional"
     }
   },
   {
@@ -438,9 +444,38 @@ inline constexpr const char* tools_json = R"schema([
       ],
       "additionalProperties": false
     }
+  },
+  {
+    "name": "ask_owner",
+    "description": "Ask the owner a decision that only the owner can make. A client that declares elicitation is asked with elicitation/create; otherwise the decision is appended to specs/decisions.md as one ledger line.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "question": {
+          "type": "string"
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "recommended": {
+          "type": "string"
+        },
+        "blocks": {
+          "type": "string",
+          "description": "the work that waits on the decision"
+        }
+      },
+      "required": [
+        "question"
+      ],
+      "additionalProperties": false
+    }
   }
 ])schema";
 
-inline constexpr const char* instructions = R"schema(Peer agents are project directories beside this one. list_projects launches nothing. start_projects starts only the names given and runs Claude Code in each project through airc. instruct and instruct_many prompt peers and return their turns; wait=false returns a turn_id for turn_result. resume_project continues a project's last conversation in claude, codex or freebuff (or a named one) after its peer stopped; list_project_sessions shows the candidates. Peers keep their conversation across prompts and stay alive until stop_peer or server_down. Every turn is journaled per session under .orch/projects; list_outputs, read_output and search_output are the MCP views, and resources under hyperagent://outputs read the same files. The peer monitor emits an idle event at turn end (trigger result or pane) with the whole last response; subscribe with resources/subscribe or subscriptions/listen (resourceSubscriptions, resourcesListChanged), follow logging/setLevel for notifications/message, and read hyperagent://events for the recent event stream. Run build/hyperagent watch locally for the same events as lines.)schema";
+inline constexpr const char* instructions = R"schema(Peer agents are project directories beside this one. list_projects launches nothing. start_projects starts only the names given and runs Claude Code in each project through airc. instruct and instruct_many prompt peers and return their turns; wait=false returns a turn_id for turn_result. instruct and resume_project also run as MCP tasks (tools/call with task, then tasks/get, tasks/result, tasks/cancel); a turn_id is a task id. ask_owner asks an owner decision by elicitation or records it in the decisions ledger. resume_project continues a project's last conversation in claude, codex or freebuff (or a named one) after its peer stopped; list_project_sessions shows the candidates. Peers keep their conversation across prompts and stay alive until stop_peer or server_down. Every turn is journaled per session under .orch/projects; list_outputs, read_output and search_output are the MCP views, and resources under hyperagent://outputs read the same files. The peer monitor emits an idle event at turn end (trigger result or pane) with the whole last response; subscribe with resources/subscribe or subscriptions/listen (resourceSubscriptions, resourcesListChanged), follow logging/setLevel for notifications/message, and read hyperagent://events for the recent event stream. Run build/hyperagent watch locally for the same events as lines.)schema";
 
 }

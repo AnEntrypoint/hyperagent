@@ -21,6 +21,8 @@ hyperagent orchestrates the projects beside it. Peers are Claude Code (or codex,
 - Tools outside the synchronous set run on worker threads, so responses to concurrent calls arrive in completion order; ids correlate them.
 - At EOF in-flight tools get a 2 s grace before cancellation.
 - MCP completion refs name only prompts and resource templates, so `completion/complete` completes tool arguments (`name`, `names`, `project`, `peer`, `session_id`, `spec`, `queue`) by argument name under any ref. Peer completions list the saved peers (peers file) before other projects, so the 100-value cap never drops a saved peer.
+- A background turn is an MCP task: `instruct` and `resume_project` accept `task` on `tools/call`, the turn_id is the taskId, and `turn_result` stays an alias. `tasks/result` returns the same text a `wait: true` call returns. `tasks/cancel` stops following the turn within 0.5 s and releases the session lock, but ccbridge has no keypress channel, so the peer finishes its own turn in the pane; send the next prompt after that turn ends.
+- `ask_owner` asks by `elicitation/create` only when the client declared `elicitation` in initialize; a decline, a cancel, an error or no capability appends one ledger line to `specs/decisions.md` instead.
 - `stop_peer` during an outstanding background turn: airc keeps the turn's WebSocket open after `DELETE /sessions/{name}`. The turn polls the hub every 5 s (`hub_stopped` in `src/orch/turn.cpp`) and ends as `stopped`, releasing `.orch/locks/<name>.lock`.
 - Closing the MCP stdin leaves the ccbridge running. Stop it by the PID in `$ORCH_HOME/server.pid` and its children, never by name.
 

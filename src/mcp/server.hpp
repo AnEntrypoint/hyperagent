@@ -1,6 +1,10 @@
 #pragma once
 
+#include <atomic>
 #include <condition_variable>
+#include <future>
+#include <map>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <set>
@@ -25,6 +29,10 @@ private:
     void drain();
     void handle(const Value& message);
     void handle_tools_call(const Value& id, const Value& params);
+    void handle_task_call(const Value& id, const std::string& tool_name, const Value& arguments, const Value& task);
+    bool handle_task_method(const std::string& method, const Value& id, const Value& params);
+    bool deliver_client_response(const Value& message);
+    std::optional<Value> ask_client(const std::string& method, const Value& params);
     void send(const Value& message, bool final = false);
     void log_message(const std::string& level, const Value& data);
     void emit_event(const Value& event);
@@ -48,6 +56,10 @@ private:
     std::set<std::string> known_outputs_;
     bool monitor_running_ = false;
     bool workspace_watch_running_ = false;
+    std::atomic<bool> client_elicits_ = false;
+    std::mutex client_requests_mutex_;
+    long long next_client_request_ = 0;
+    std::map<std::string, std::shared_ptr<std::promise<Value>>> client_requests_;
 };
 
 }

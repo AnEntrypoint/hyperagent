@@ -530,17 +530,27 @@ Value run_job(const Value& job, const TurnOptions& options)
         double last = epoch_now();
         std::string pane_seen;
         double pane_changed = epoch_now();
+        double next_pane_check = epoch_now() + config::poll_interval - config::cancel_check_interval;
 
         while (true) {
+            if (options.cancelled && options.cancelled->load()) {
+                status = "cancelled";
+                break;
+            }
             const double remaining = deadline_of(options.timing.timeout) - epoch_now();
             if (remaining <= 0) {
                 status = "timeout";
                 break;
             }
-            const auto wait = std::min(remaining, config::poll_interval);
+            const auto wait = std::min({remaining, config::poll_interval,
+                                        options.cancelled ? config::cancel_check_interval : config::poll_interval});
             const auto event = peer.next(std::chrono::milliseconds(static_cast<long>(wait * 1000.0)));
             if (event.kind == websocket::EventKind::timeout) {
                 const double now = epoch_now();
+                if (now < next_pane_check) {
+                    continue;
+                }
+                next_pane_check = now + config::poll_interval - config::cancel_check_interval;
                 if (hub_stopped(name)) {
                     status = "stopped";
                     break;

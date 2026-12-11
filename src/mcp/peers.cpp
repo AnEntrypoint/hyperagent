@@ -250,7 +250,15 @@ std::string start_projects(const Value& args)
     return join(lines, "\n");
 }
 
-std::string instruct(const Value& args)
+namespace {
+
+struct PreparedInstruct {
+    Value job;
+    orch::TurnOptions options;
+    bool tools = false;
+};
+
+PreparedInstruct prepare_instruct(const Value& args)
 {
     const std::string name = text_arg(args, "name");
     const std::string prompt = text_arg(args, "prompt");
@@ -258,22 +266,46 @@ std::string instruct(const Value& args)
         throw ToolFailure("ValueError", "prompt is required");
     }
     orch::ensure_server();
-    const Value job = prepare_job(name, prompt, flag_arg(args, "resume", false), optional_text_arg(args, "harness"),
-                                  optional_text_arg(args, "model"), flag_arg(args, "fork", false));
-    const auto options = turn_options(number_arg(args, "timeout_s", orch::config::default_timeout),
-                                      number_arg(args, "idle_exit_s", orch::config::default_idle_exit),
-                                      flag_arg(args, "tools", false), flag_arg(args, "trust", true));
-    const bool tools = flag_arg(args, "tools", false);
+    PreparedInstruct prepared;
+    prepared.job = prepare_job(name, prompt, flag_arg(args, "resume", false), optional_text_arg(args, "harness"),
+                               optional_text_arg(args, "model"), flag_arg(args, "fork", false));
+    prepared.tools = flag_arg(args, "tools", false);
+    prepared.options = turn_options(number_arg(args, "timeout_s", orch::config::default_timeout),
+                                    number_arg(args, "idle_exit_s", orch::config::default_idle_exit),
+                                    prepared.tools, flag_arg(args, "trust", true));
+    return prepared;
+}
+
+TurnRender rendered_turn(bool tools)
+{
+    return [tools](const Value& outcome) { return orch::render_turn(outcome, tools); };
+}
+
+std::string start_instruct(const PreparedInstruct& prepared)
+{
+    return turn_book().start(prepared.job, prepared.options, rendered_turn(prepared.tools));
+}
+
+}
+
+std::string instruct(const Value& args)
+{
+    const PreparedInstruct prepared = prepare_instruct(args);
     if (flag_arg(args, "wait", false)) {
-        return orch::render_turn(orch::turn::run_job(job, options), tools);
+        return orch::render_turn(orch::turn::run_job(prepared.job, prepared.options), prepared.tools);
     }
     Value out = Value::object();
-    out["turn_id"] = turn_book().start(job, options);
-    out["name"] = field(job, "name");
-    out["harness"] = field(job, "harness");
-    out["model"] = field(job, "model");
+    out["turn_id"] = start_instruct(prepared);
+    out["name"] = field(prepared.job, "name");
+    out["harness"] = field(prepared.job, "harness");
+    out["model"] = field(prepared.job, "model");
     out["state"] = "running";
     return dumps_indented(out);
+}
+
+std::string instruct_task(const Value& args)
+{
+    return start_instruct(prepare_instruct(args));
 }
 
 std::string instruct_many(const Value& args)
@@ -331,7 +363,8 @@ std::string instruct_many(const Value& args)
     }
     Value turns = Value::array();
     for (const auto& item : prepared) {
-        turns.push_back(turn_book().start(item.job, turn_options(item.timeout, item.idle, tools, trust)));
+        turns.push_back(turn_book().start(item.job, turn_options(item.timeout, item.idle, tools, trust),
+                                          rendered_turn(tools)));
     }
     Value out = Value::object();
     out["turns"] = turns;
@@ -345,7 +378,15 @@ std::string turn_result(const Value& args)
     return dumps_indented(turn_book().collect(turn_id, number_arg(args, "wait_s", default_wait_seconds)));
 }
 
-std::string resume_project(const Value& args)
+namespace {
+
+struct ResumeOutcome {
+    std::string name;
+    std::string text;
+    std::optional<std::string> turn_id;
+};
+
+ResumeOutcome resume(const Value& args, bool as_task)
 {
     const auto project = optional_text_arg(args, "project");
     const auto session_id = optional_text_arg(args, "session_id");
@@ -415,6 +456,8 @@ std::string resume_project(const Value& args)
     const bool matches_live = present && same_harness && same_model && !fork
         && (!session_id || target_session == session_id.value() || live_id_matches || listed);
 
+    ResumeOutcome outcome;
+    outcome.name = name;
     if (matches_live && prompt.empty()) {
         Value launch = Value::array();
         for (const auto& item : live_args) {
@@ -431,7 +474,8 @@ std::string resume_project(const Value& args)
         out["fork"] = fork;
         out["global"] = global;
         out["launch_args"] = launch;
-        return dumps_indented(out);
+        outcome.text = dumps_indented(out);
+        return outcome;
     }
     if (matches_live) {
         job.erase("resume");
@@ -444,14 +488,13 @@ std::string resume_project(const Value& args)
     if (!prompt.empty()) {
         job["prompt"] = prompt;
         const auto options = turn_options(timeout, idle, tools, trust);
-        if (flag_arg(args, "wait", false)) {
-            const Value result = orch::turn::run_job(job, options);
+        const auto prompted = [name, job, target_session, fork, global](const Value& result) {
             Value out = Value::object();
             out["state"] = "prompted";
             out["project"] = name;
             out["cwd"] = field(job, "cwd");
             out["harness"] = field(job, "harness");
-        out["model"] = field(job, "model");
+            out["model"] = field(job, "model");
             out["session_id"] = or_chain(field(result, "forked_session"), field(result, "resolved_session"),
                                          Value(target_session));
             out["source_session_id"] = target_session;
@@ -459,7 +502,12 @@ std::string resume_project(const Value& args)
             out["global"] = global;
             out["result"] = result;
             return dumps_indented(out);
+        };
+        if (!as_task && flag_arg(args, "wait", false)) {
+            outcome.text = prompted(orch::turn::run_job(job, options));
+            return outcome;
         }
+        outcome.turn_id = turn_book().start(job, options, prompted);
         Value out = Value::object();
         out["state"] = "running";
         out["project"] = name;
@@ -469,8 +517,9 @@ std::string resume_project(const Value& args)
         out["session_id"] = target_session;
         out["fork"] = fork;
         out["global"] = global;
-        out["turn_id"] = turn_book().start(job, options);
-        return dumps_indented(out);
+        out["turn_id"] = *outcome.turn_id;
+        outcome.text = dumps_indented(out);
+        return outcome;
     }
 
     const Value started = orch::turn::start_one(job, start_settle_seconds, trust, orch::config::default_lock_wait);
@@ -489,7 +538,21 @@ std::string resume_project(const Value& args)
     out["fork"] = fork;
     out["global"] = global;
     out["launch_args"] = or_chain(field(info, "launch_args"), Value(), Value::array());
-    return dumps_indented(out);
+    outcome.text = dumps_indented(out);
+    return outcome;
+}
+
+}
+
+std::string resume_project(const Value& args)
+{
+    return resume(args, false).text;
+}
+
+std::string resume_project_task(const Value& args)
+{
+    const ResumeOutcome outcome = resume(args, true);
+    return outcome.turn_id ? *outcome.turn_id : turn_book().record_finished(outcome.name, tool_result(outcome.text, false));
 }
 
 std::string list_project_sessions(const Value& args)

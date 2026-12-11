@@ -18,6 +18,7 @@
 #include "core/text.hpp"
 #include "mcp/args.hpp"
 #include "mcp/completion.hpp"
+#include "mcp/decisions.hpp"
 #include "mcp/events.hpp"
 #include "mcp/outputs.hpp"
 #include "mcp/prompts.hpp"
@@ -40,6 +41,7 @@ constexpr char outputs_prefix[] = "hyperagent://outputs/";
 constexpr char server_version[] = "0.1.0";
 constexpr long long invalid_params = -32602;
 constexpr long long method_not_found = -32601;
+constexpr char client_request_prefix[] = "hyperagent-";
 constexpr std::size_t log_queue_limit = 64;
 constexpr std::size_t listed_event_limit = 100;
 constexpr int default_rank = 4;
@@ -126,7 +128,9 @@ Value capabilities()
                       {"resources", object_of({{"subscribe", true}, {"listChanged", true}})},
                       {"prompts", object_of({{"listChanged", false}})},
                       {"completions", Value::object()},
-                      {"logging", Value::object()}});
+                      {"logging", Value::object()},
+                      {"tasks", object_of({{"list", Value::object()}, {"cancel", Value::object()},
+                                           {"requests", object_of({{"tools", object_of({{"call", Value::object()}})}})}})}});
 }
 
 Value server_info()
@@ -213,6 +217,13 @@ struct Ticker {
         std::lock_guard<std::mutex> lock(state_mutex_);
         log_message("notice", summary);
     });
+    set_task_status_hook([this](const Value& task) { send(notification("notifications/tasks/status", task)); });
+    decisions::set_elicitor([this](const Value& params) -> std::optional<Value> {
+        if (!client_elicits_.load()) {
+            return std::nullopt;
+        }
+        return ask_client("elicitation/create", params);
+    });
     std::string line;
     while (std::getline(std::cin, line)) {
         const std::string_view trimmed = core::text::strip(line);
@@ -249,6 +260,9 @@ bool Server::runs_inline(const Value& message) const
         return true;
     }
     const Value* method = core::json::member(&message, "method");
+    if (method != nullptr && method->is_string() && method->get<std::string>() == "tasks/result") {
+        return false;
+    }
     if (method == nullptr || !method->is_string() || method->get<std::string>() != "tools/call") {
         return true;
     }
@@ -272,6 +286,9 @@ void Server::run_guarded(const Value& message)
 
 void Server::dispatch(const Value& message)
 {
+    if (deliver_client_response(message)) {
+        return;
+    }
     if (runs_inline(message)) {
         run_guarded(message);
         return;
@@ -286,6 +303,48 @@ void Server::dispatch(const Value& message)
         --in_flight_;
         flight_done_.notify_all();
     }).detach();
+}
+
+bool Server::deliver_client_response(const Value& message)
+{
+    if (!message.is_object() || core::json::member(&message, "method") != nullptr) {
+        return false;
+    }
+    const Value* id = core::json::member(&message, "id");
+    if (id == nullptr || !id->is_string()) {
+        return false;
+    }
+    std::shared_ptr<std::promise<Value>> waiting;
+    {
+        std::lock_guard<std::mutex> lock(client_requests_mutex_);
+        const auto found = client_requests_.find(id->get<std::string>());
+        if (found == client_requests_.end()) {
+            return false;
+        }
+        waiting = found->second;
+        client_requests_.erase(found);
+    }
+    waiting->set_value(message);
+    return true;
+}
+
+std::optional<Value> Server::ask_client(const std::string& method, const Value& params)
+{
+    const auto waiting = std::make_shared<std::promise<Value>>();
+    std::future<Value> answer = waiting->get_future();
+    std::string request_id;
+    {
+        std::lock_guard<std::mutex> lock(client_requests_mutex_);
+        request_id = client_request_prefix + std::to_string(++next_client_request_);
+        client_requests_[request_id] = waiting;
+    }
+    send(object_of({{"jsonrpc", "2.0"}, {"id", request_id}, {"method", method}, {"params", params}}));
+    const Value reply = answer.get();
+    const Value* result = core::json::member(&reply, "result");
+    if (result == nullptr || !result->is_object()) {
+        return std::nullopt;
+    }
+    return std::optional<Value>(std::in_place, *result);
 }
 
 void Server::drain()
@@ -452,6 +511,9 @@ void Server::handle(const Value& message)
 
     if (method == "initialize") {
         need_object();
+        const Value* client_capabilities = core::json::member(&params, "capabilities");
+        client_elicits_ = client_capabilities != nullptr && client_capabilities->is_object()
+            && core::json::member(client_capabilities, "elicitation") != nullptr;
         const Value* requested = core::json::member(&params, "protocolVersion");
         Value version = core::json::truthy(requested) ? *requested : Value(protocol_version);
         send(response(request_id, object_of({{"protocolVersion", version}, {"capabilities", capabilities()},
@@ -619,6 +681,12 @@ void Server::handle(const Value& message)
         handle_tools_call(request_id, params);
         return;
     }
+    if (method.starts_with("tasks/")) {
+        need_object();
+        if (handle_task_method(method, request_id, params)) {
+            return;
+        }
+    }
     if (!request_id.is_null()) {
         send(failure_response(request_id, method_not_found, "method not found: " + core::json::py_str(method_value)));
     }
@@ -637,6 +705,11 @@ void Server::handle_tools_call(const Value& id, const Value& params)
         return;
     }
     const std::string tool_name = name.get<std::string>();
+    const Value* task = core::json::member(&params, "task");
+    if (task != nullptr && !task->is_null()) {
+        handle_task_call(id, tool_name, arguments, *task);
+        return;
+    }
 
     const Value* meta = core::json::member(&params, "_meta");
     const Value meta_object = core::json::truthy(meta) ? *meta : Value::object();
@@ -700,6 +773,62 @@ void Server::handle_tools_call(const Value& id, const Value& params)
             {"text", failure_text(failure)}})})}, {"isError", true}})));
     }
     finish_ticker();
+}
+
+void Server::handle_task_call(const Value& id, const std::string& tool_name, const Value& arguments,
+                              const Value& task)
+{
+    if (!tools::runs_as_task(tool_name)) {
+        send(failure_response(id, method_not_found, "tool " + tool_name + " does not support task execution"));
+        return;
+    }
+    if (!task.is_object()) {
+        send(failure_response(id, invalid_params, "task must be an object"));
+        return;
+    }
+    std::string task_id;
+    try {
+        if (!arguments.is_object()) {
+            throw ToolFailure("AttributeError", "'" + python_type_name(arguments) + "' object has no attribute 'get'");
+        }
+        task_id = tools::start_task(tool_name, arguments);
+    } catch (const std::exception& failure) {
+        task_id = turn_book().record_finished(tool_name, tool_result(failure_text(failure), true));
+    }
+    const Value* ttl = core::json::member(&task, "ttl");
+    if (ttl != nullptr && ttl->is_number()) {
+        turn_book().set_ttl(task_id, to_float(ttl));
+    }
+    send(response(id, object_of({{"task", turn_book().task(task_id)}})));
+}
+
+bool Server::handle_task_method(const std::string& method, const Value& id, const Value& params)
+{
+    try {
+        if (method == "tasks/list") {
+            send(response(id, turn_book().tasks()));
+            return true;
+        }
+        const std::string task_id = text_arg(params, "taskId");
+        if (method == "tasks/get") {
+            send(response(id, turn_book().task(task_id)));
+            return true;
+        }
+        if (method == "tasks/result") {
+            send(response(id, turn_book().task_result(task_id)));
+            return true;
+        }
+        if (method == "tasks/cancel") {
+            send(response(id, turn_book().cancel(task_id)));
+            return true;
+        }
+    } catch (const ToolFailure& failure) {
+        const std::string text = failure.what();
+        send(failure_response(id, invalid_params, text.starts_with("unknown turn")
+                                                      ? "Failed to retrieve task: Task not found" : text));
+        return true;
+    }
+    return false;
 }
 
 }
