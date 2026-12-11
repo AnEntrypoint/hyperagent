@@ -99,6 +99,7 @@ The cycle is three calls: the read, every send in one message, every delivery ch
 - After a tool the peers depend on is pushed or installed, check that the installed build matches the pushed one and that the peers' journals show no errors from it.
 - A turn that ends on an API or network error is not finished: confirm the network answers, then resume every affected peer with what it was doing. A usage limit is blocked on the owner.
 - Implement everything we can in one run, then fix everything that broke. Implement all items with no build or test between them. Then run one verification pass over the whole set, fix what it shows, and run one more pass. Build load is paid twice per run, never once per item.
+- A gate threshold comes from measured peaks. A fixed memory floor above the host's usual free memory makes every window wait for the one before it; when short windows wait about as long as they run, lower the floor to what the history shows they use.
 - When a wait stays the longest step after every rule here, tell the owner with the numbers; more capacity is the owner's lever.
 
 ## Host
