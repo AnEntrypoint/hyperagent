@@ -14,3 +14,12 @@ runs/
 specs/
 .work/
 work/rows/
+.env
+.gm/
+bin/
+build-follow/
+build-turnhook/
+work/
+docs/fx-freddie-txiki-plan.md
+.claude/settings.local.json
+*.bak-*
