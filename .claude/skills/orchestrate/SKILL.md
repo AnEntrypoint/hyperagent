@@ -28,7 +28,7 @@ Every action is a standard MCP request to the `hyperagent` server: `prompts/get`
 | `tools/call` `ask_owner` (`question`, `options`, `recommended`, `blocks`) | an owner decision: asked by elicitation when the client supports it, otherwise written to the ledger |
 | `completion/complete` | saved peer names, session ids, spec names and queue names for any argument |
 
-`scripts/peers.local.json` (ignored by git; `scripts/peers.example.json` shows the shape) lists each peer's name, saved session and checkout on this host; `completion/complete` on `project` or `session_id` returns them. A turn status of `timeout` means the deadline passed, not that the peer failed.
+`scripts/peers.local.json` (ignored by git; `scripts/peers.example.json` shows the shape) lists each peer's name, saved session and checkout on this host; `completion/complete` on `project` or `session_id` returns them. A turn status of `timeout` means the deadline passed, not that the peer failed: the peer is usually still working, so read `peer_status` busy before any send to it, and leave a busy peer alone.
 
 ## Specs
 
