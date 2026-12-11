@@ -29,6 +29,8 @@ private:
     void log_message(const std::string& level, const Value& data);
     void emit_event(const Value& event);
     void ensure_monitor();
+    void ensure_workspace_watch();
+    void announce_resource_changes(const std::vector<std::string>& uris);
     void monitor_loop();
     void announce_progress(const Value& token, const std::string& name, long long step);
     void cancel_listens();
@@ -45,6 +47,7 @@ private:
     std::vector<std::string> subscriptions_;
     std::set<std::string> known_outputs_;
     bool monitor_running_ = false;
+    bool workspace_watch_running_ = false;
 };
 
 }

@@ -336,7 +336,8 @@ async function main() {
     if (verb === 'run') return run(rest);
     if (verb === 'list') return console.log(inTurn(liveTickets()).map((ticket) => ticket.name).join('\n'));
     if (verb === 'history') return console.log(history().join('\n'));
-    throw new Error('usage: gate-ticket.cjs run <label> -- <command> [args] | list | history');
+    if (verb === 'where') return console.log(JSON.stringify({ tickets: TICKET_DIR, history: HISTORY }));
+    throw new Error('usage: gate-ticket.cjs run <label> -- <command> [args] | list | history | where');
 }
 
 main().catch((error) => {

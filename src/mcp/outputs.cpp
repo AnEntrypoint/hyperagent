@@ -11,6 +11,7 @@
 #include "journal/records.hpp"
 #include "mcp/args.hpp"
 #include "mcp/events.hpp"
+#include "mcp/workspace.hpp"
 #include "orch/orch.hpp"
 
 namespace hyperagent::mcp::outputs {
@@ -299,6 +300,9 @@ Value list()
     items.push_back(object_of({{"uri", std::string(events_uri)}, {"name", "monitor-events"},
                                {"description", "Idle and gone events from the peer monitor"},
                                {"mimeType", "application/x-ndjson"}}));
+    for (const auto& item : workspace::resource_list()) {
+        items.push_back(item);
+    }
     for (const auto& row : journal_api::scan(std::nullopt, std::nullopt, std::nullopt, std::nullopt, 200)) {
         const std::string joined = text_of(core::json::member(&row, "harness")) + " "
             + text_of(core::json::member(&row, "cwd")) + " " + text_of(core::json::member(&row, "last_kind"));
@@ -323,13 +327,17 @@ Value templates()
                                {"name", "session-output-view"},
                                {"description", "Compact rendered journal for one peer session"},
                                {"mimeType", "text/plain"}}));
+    for (const auto& item : workspace::resource_templates()) {
+        items.push_back(item);
+    }
     return items;
 }
 
 bool valid_uri(const std::string& uri)
 {
     const std::string bare = rstrip_slashes(uri);
-    return bare == outputs_uri || bare == events_uri || std::string_view(bare).starts_with(output_prefix);
+    return bare == outputs_uri || bare == events_uri || std::string_view(bare).starts_with(output_prefix)
+        || workspace::owns_uri(bare);
 }
 
 Content read(const std::string& uri)
@@ -353,6 +361,9 @@ Content read(const std::string& uri)
             rows.push_back(row);
         }
         return {dumps_indented(rows), "application/json"};
+    }
+    if (workspace::owns_uri(bare)) {
+        return workspace::read(bare);
     }
     if (!std::string_view(uri).starts_with(output_prefix)) {
         throw ToolFailure("ValueError", "unknown resource " + uri);

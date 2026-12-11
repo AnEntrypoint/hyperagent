@@ -23,6 +23,7 @@
 #include "mcp/schema.hpp"
 #include "mcp/tools.hpp"
 #include "mcp/turns.hpp"
+#include "mcp/workspace.hpp"
 #include "monitor/monitor.hpp"
 #include "orch/ccbridge.hpp"
 
@@ -358,6 +359,40 @@ void Server::ensure_monitor()
     std::thread([this]() { monitor_loop(); }).detach();
 }
 
+void Server::ensure_workspace_watch()
+{
+    if (workspace_watch_running_) {
+        return;
+    }
+    workspace_watch_running_ = true;
+    std::thread([this]() {
+        try {
+            workspace::watch_changes([this](const std::vector<std::string>& uris) { announce_resource_changes(uris); });
+        } catch (const std::exception& failure) {
+            std::lock_guard<std::mutex> lock(state_mutex_);
+            log_message("error", object_of({{"error", failure_text(failure)}}));
+            workspace_watch_running_ = false;
+        }
+    }).detach();
+}
+
+void Server::announce_resource_changes(const std::vector<std::string>& uris)
+{
+    std::lock_guard<std::mutex> lock(state_mutex_);
+    for (const auto& uri : uris) {
+        if (std::find(subscriptions_.begin(), subscriptions_.end(), uri) != subscriptions_.end()) {
+            send(notification("notifications/resources/updated", object_of({{"uri", uri}})));
+        }
+        for (const auto& [listen_id, spec] : listens_) {
+            const Value* wanted = core::json::member(&spec, "resourceSubscriptions");
+            if (core::json::truthy(wanted) && contains_text(*wanted, uri)) {
+                send(notification("notifications/resources/updated",
+                                  object_of({{"uri", uri}, {"_meta", meta_for(listen_id)}})));
+            }
+        }
+    }
+}
+
 void Server::monitor_loop()
 {
     PeerSource source;
@@ -488,6 +523,7 @@ void Server::handle(const Value& message)
             subscriptions_.erase(std::remove(subscriptions_.begin(), subscriptions_.end(), uri), subscriptions_.end());
         }
         ensure_monitor();
+        ensure_workspace_watch();
         send(response(request_id, Value::object()));
         if (method == "resources/subscribe") {
             send(notification("notifications/resources/updated", object_of({{"uri", uri}})));
@@ -523,6 +559,7 @@ void Server::handle(const Value& message)
             send(notification("notifications/resources/list_changed", object_of({{"_meta", meta_for(request_id)}})));
         }
         ensure_monitor();
+        ensure_workspace_watch();
         return;
     }
     if (method == "ping") {
