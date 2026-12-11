@@ -262,6 +262,12 @@ async function main() {
   const prompt = await result('prompts/get', { name: 'orchestrate' });
   assert.strictEqual(prompt.messages[0].content.text, bodyAfterFrontMatter(fs.readFileSync(skillFile, 'utf8')), 'prompt text differs from the file');
   assert.ok((await request('prompts/get', { name: 'missing' })).error, 'unknown prompt must fail');
+  for (const banned of ['CronCreate', 'ScheduleWakeup', 'Monitor', 'run_in_background', 'Bash']) {
+    assert.ok(!prompt.messages[0].content.text.includes(banned), 'served prompt names ' + banned);
+  }
+  for (const standard of ['resources/read', 'resources/subscribe', 'tools/call', 'tasks/result']) {
+    assert.ok(prompt.messages[0].content.text.includes(standard), 'served prompt lacks ' + standard);
+  }
 
   const listed = (await result('resources/list')).resources.map((resource) => resource.uri);
   for (const uri of ['hyperagent://events', 'hyperagent://cycle', 'hyperagent://decisions', 'hyperagent://gate', 'hyperagent://queue/alpha', 'hyperagent://spec/plan']) {
