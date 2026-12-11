@@ -76,6 +76,7 @@ hyperagent orchestrates the projects beside it. Peers are Claude Code (or codex,
 - GitHub pushes authenticate through gh: `git -c credential.helper= -c credential.helper='!gh auth git-credential' push`.
 - `node scripts/cycle.cjs` prints `api=404` for the bare API root probe; that proves the network answers and is not a failed call.
 - Another sandbox mounts `/workspace` at `/data/workspace` and runs its own hyperagent and gate, with tickets under its own hostname.
+- Peers, the ccbridge server and gate ticket owners run inside the dispatcher session's sandbox (bwrap --die-with-parent), so a dispatcher session restart ends every peer turn and orphans every gate ticket; the gate drops foreign-namespace tickets after GATE_FOREIGN_SILENT_S (600 s).
 
 
 ## Host facts: caches and scratch

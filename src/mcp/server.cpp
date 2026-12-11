@@ -19,6 +19,7 @@
 #include "mcp/args.hpp"
 #include "mcp/events.hpp"
 #include "mcp/outputs.hpp"
+#include "mcp/prompts.hpp"
 #include "mcp/schema.hpp"
 #include "mcp/tools.hpp"
 #include "mcp/turns.hpp"
@@ -121,6 +122,7 @@ Value capabilities()
 {
     return object_of({{"tools", object_of({{"listChanged", false}})},
                       {"resources", object_of({{"subscribe", true}, {"listChanged", true}})},
+                      {"prompts", object_of({{"listChanged", false}})},
                       {"logging", Value::object()}});
 }
 
@@ -546,6 +548,19 @@ void Server::handle(const Value& message)
             const resources::Content content = resources::read(uri);
             send(response(request_id, object_of({{"contents", Value::array({object_of({{"uri", uri},
                 {"mimeType", content.mime}, {"text", content.text}})})}})));
+        } catch (const ToolFailure& failure) {
+            send(failure_response(request_id, invalid_params, failure.what()));
+        }
+        return;
+    }
+    if (method == "prompts/list") {
+        send(response(request_id, object_of({{"prompts", prompts::list()}})));
+        return;
+    }
+    if (method == "prompts/get") {
+        need_object();
+        try {
+            send(response(request_id, prompts::get(text_arg(params, "name"))));
         } catch (const ToolFailure& failure) {
             send(failure_response(request_id, invalid_params, failure.what()));
         }

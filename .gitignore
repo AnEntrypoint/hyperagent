@@ -1,5 +1,6 @@
 build/
 build-verify/
+build-mcp/
 .claude/scheduled_tasks.lock
 docs/*-plan.md
 docs/PENDING_VALIDATION.md
