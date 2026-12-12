@@ -1,0 +1,1 @@
+prd-mxki6ome8598 resolved Built, not measured on hardware: build-binary run 48985070197 success on c257b169, which contains the change (kOledFrameMs 50->200, kTextFrameMs 125->500, kFbFrameMs 132->528 in src/display/display.cpp). The board log has 0 [display] lines, so no screen is attached to this board and the rate cannot be read here. 2026-12-12T14:49:39.323Z
