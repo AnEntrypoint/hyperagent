@@ -52,7 +52,7 @@ hyperagent orchestrates the projects beside it. Peers are Claude Code (or codex,
 - `fork` keeps the source session and records the new id in the ledger.
 - Codex and freebuff need their own CLI login before a peer can run.
 - One prompt per peer at a time, enforced by `.orch/locks/`. Two peers must not share a cwd: the Claude channel binds to the newest transcript in a project directory.
-- The owner's peer model is `claude-haiku-5-5`; the dispatcher passes it on every `resume_project`. A model change applies at the next launch.
+- The owner's peer model is `claude-haiku-5-5`, except mc-420, which runs `claude-sonnet-5-5` (owner, 2026-12-12). The dispatcher passes each project's model on every `resume_project`. A model change applies at the next launch.
 
 ## Shipped layout and release
 
