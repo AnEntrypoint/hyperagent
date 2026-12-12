@@ -58,7 +58,7 @@ hyperagent orchestrates the projects beside it. Peers are Claude Code (or codex,
 
 - An archive holds `bin/hyperagent`, `bin/ccbridge`, `share/ccbridge/{templates,web}`, `share/hyperagent/gui/public`, `.mcp.json`, `AGENTS.md`, `CLAUDE.md`, `README.md`, `docs/`, `scripts/` and `tools/`. `core::paths` treats the executable as shipped when `<exe>/../share/hyperagent/gui` exists.
 - `hyperagent setup` writes the install manifest, the MCP registration and the state directories; `hyperagent doctor` verifies them.
-- `.github/workflows/release.yml` runs five build legs (one per target) and a publish job. Publish verifies all five archives and checksums before writing `manifest.json` and `SHA256SUMS`, and skips a duplicate same-SHA run. A failed or cancelled leg skips the publish; rerun that job.
+- `.github/workflows/release.yml` runs five build legs (one per target) and a publish job. Both macOS legs run on `macos-15-intel`; the arm64 leg cross-compiles with `CMAKE_OSX_ARCHITECTURES=arm64` and checks the binary with `lipo -archs`, because the hosted macOS arm64 pool repeatedly left that leg unacquired and cancelled (runs 48854632403, 48859981451). Publish verifies all five archives and checksums before writing `manifest.json` and `SHA256SUMS`, and skips a duplicate same-SHA run. A failed or cancelled leg skips the publish; rerun that job.
 - `tools/ship-witness.sh BUILD_DIR` installs a build into scratch and runs setup, doctor and the red-check.
 
 ## GUI parity
