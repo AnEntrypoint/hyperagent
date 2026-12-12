@@ -110,6 +110,7 @@ The cycle is three steps: the `hyperagent://cycle` read, every send as `tools/ca
 ## Host
 
 - Heavy swap traffic means jobs are fighting for memory: add no heavy work until it settles.
+- When free memory stays below what the gate needs for one window, run fewer peers at once: keep working the peers on the owner's latest priorities and on open blockers, and park the rest until memory recovers, since each idle session holds memory.
 - When the disk runs low, remove regenerable scratch that is over a day old and held open by no process, and tell the owner and the owning peer what was removed.
 - Stop an orphan left by a finished check by its PID and report it to its project as a defect. Report a process that may be the owner's; do not stop it. Never stop by name pattern.
 
