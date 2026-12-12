@@ -1,0 +1,1 @@
+prd-mxki6olg53ef resolved gm restarted onto build e8a29cd (event: restart "build a715cef-762 -> e8a29cd-763"). The new connection reports "mcp-server hyperagent state connected, tools 14", and the next_context reply lists no down servers: the hyperagent /data path and wc3 entries are gone. 2026-12-12T16:18:44.211Z
