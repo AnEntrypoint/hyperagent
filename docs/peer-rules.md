@@ -185,3 +185,5 @@ A peer whose gate refuses does not retry in a loop, and does not start Chrome by
 any other path. The block is lifted by installing an open-source Chromium on the
 host (decision D21), after which the launchers are restored from their `.bak-nochrome` copies.
 - A turn can end at any moment when the host sandbox restarts, and every process it started ends with it. Commit and push each step as soon as its witness is green, re-queue a gate window after a restart rather than waiting on the old one, and keep no result only in a running process.
+
+A turn ends on a result. A witness started as a harness background task dies with the turn or reports to nobody; run it in the foreground when it is short, or as a gate ticket when it is heavy, and end the turn with its outcome.
