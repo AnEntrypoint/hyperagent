@@ -246,8 +246,14 @@ function myTurn(name) {
         if (headStarving || headNeedsDrain || hostHasRoom(secondSlotNeedMb(next) + headroomMb(running))) return false;
         return hostHasRoom(secondSlotNeedMb(mine) + headroomMb(running));
     }
-    if (running.length === 0) return hostHasRoom(Math.max(FIRST_SLOT_MB, next.minMb || 0));
+    if (running.length === 0) return hostHasRoom(firstSlotNeedMb(next));
     return !next.exclusive && !running.some((ticket) => ticket.exclusive) && hostHasRoom(secondSlotNeedMb(next) + headroomMb(running));
+}
+
+function firstSlotNeedMb(ticket) {
+    const projectPeak = expectedPeakMb(ticket);
+    const first = projectPeak ? Math.max(LEARN_MIN_SECOND_MB, projectPeak) : FIRST_SLOT_MB;
+    return Math.max(first, ticket.minMb || 0);
 }
 
 function secondSlotNeedMb(ticket) {
