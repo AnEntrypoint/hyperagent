@@ -273,6 +273,11 @@ async function run(args) {
         console.log('CACHED ' + label + ' on ' + tree + ' already passed; GATE_FORCE=1 reruns it');
         process.exit(0);
     }
+    const twin = liveTickets().find((other) => other.label === label);
+    if (twin && !process.env.GATE_FORCE) {
+        console.log('ALREADY QUEUED ' + label + ' as pid ' + twin.pid + '; its result lands where that ticket writes; GATE_FORCE=1 queues another');
+        process.exit(0);
+    }
     const { name, ticket } = takeTicket(process.pid, label);
     const file = path.join(TICKET_DIR, name);
     process.on('exit', () => fs.rmSync(file, { force: true }));
