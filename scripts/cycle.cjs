@@ -72,7 +72,15 @@ const writeCache = (name, value) => {
   } catch {}
 };
 const oneLine = (text, limit) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, limit);
-const liveSessions = () => getJson('http://' + (process.env.ORCH_HOST || '127.0.0.1') + ':' + (process.env.ORCH_PORT || '8787') + '/sessions').then((value) => value || {});
+const recordedPort = () => {
+  try {
+    return fs.readFileSync(path.join(process.env.ORCH_HOME || path.join(root, '.orch'), 'server.port'), 'utf8').trim();
+  } catch {
+    return '';
+  }
+};
+const bridgePort = () => (/^\d{1,5}$/.test(recordedPort()) ? recordedPort() : process.env.ORCH_PORT || '8787');
+const liveSessions = () => getJson('http://' + (process.env.ORCH_HOST || '127.0.0.1') + ':' + bridgePort() + '/sessions').then((value) => value || {});
 
 const peerRoots = () => {
   const candidates = [];
@@ -90,7 +98,14 @@ const checkoutOf = (peer) => {
   }
   return path.resolve(roots[0], peer.checkout);
 };
-const slugOf = (cwd) => Array.from(path.resolve(cwd)).map((symbol) => /[0-9A-Za-z]/.test(symbol) ? symbol : '-').join('');
+const realDirectory = (cwd) => {
+  try {
+    return fs.realpathSync(path.resolve(cwd));
+  } catch {
+    return path.resolve(cwd);
+  }
+};
+const slugOf = (cwd) => Array.from(realDirectory(cwd)).map((symbol) => /[0-9A-Za-z]/.test(symbol) ? symbol : '-').join('');
 const cwdOf = (peer) => peer.cwd ? checkoutOf({ checkout: peer.cwd }) : checkoutOf(peer);
 const journalOf = (peer) => path.join(journalRoot, slugOf(cwdOf(peer)), peer.session + '.jsonl');
 const unboundJournalOf = (peer) => path.join(journalRoot, slugOf(cwdOf(peer)), 'peer-' + peer.name + '.jsonl');
@@ -306,8 +321,14 @@ const sent = (name, phrase) => {
   const index = records.findLastIndex((record) => oneLine(record.text, 1e9).includes(wanted));
   if (index < 0) return ['NOT IN JOURNAL ' + name + ': the journal records the peer\'s output only, never the prompt; read peer_status busy and the turn id from resume_project instead'];
   const after = records.slice(index + 1).filter((record) => record.kind === 'text' || record.kind === 'tool' || record.kind === 'result');
+  const following = records.slice(index + 1);
+  const turnEnd = following.findIndex((record) => record.kind === 'result' || record.kind === 'instruct');
+  const turn = turnEnd < 0 ? following : following.slice(0, turnEnd + 1);
+  const started = turn.some((record) => record.kind === 'you' || record.kind === 'text' || record.kind === 'tool' || (record.kind === 'result' && record.acked));
+  const ended = turn.find((record) => record.kind === 'result');
+  const verdict = started ? 'DELIVERED ' : ended ? 'NOT STARTED (' + ended.status + ', acked=false) ' : 'IN JOURNAL, NO RECORD AFTER IT YET ';
   return [
-    (after.length ? 'DELIVERED ' : 'IN JOURNAL, NO RECORD AFTER IT YET ') + name + ' at ' + records[index].ts + ', ' + after.length + ' records after',
+    verdict + name + ' at ' + records[index].ts + ', ' + after.length + ' records after',
     ...after.slice(-4).map((record) => record.ts + ' ' + record.kind + ' ' + oneLine(record.text, 200)),
   ];
 };

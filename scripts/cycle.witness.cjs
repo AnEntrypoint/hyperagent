@@ -76,7 +76,7 @@ const peerDefs = [
 ];
 fs.writeFileSync(path.join(scripts, 'peers.local.json'), JSON.stringify(peerDefs));
 
-const slug = (value) => Array.from(value).map((symbol) => (/[0-9A-Za-z]/.test(symbol) ? symbol : '-')).join('');
+const slug = (value) => Array.from(fs.realpathSync(value)).map((symbol) => (/[0-9A-Za-z]/.test(symbol) ? symbol : '-')).join('');
 const now = Date.now();
 const writeJournal = (peer, records) => {
   const dir = path.join(journal, slug(peer.checkout));
@@ -215,6 +215,28 @@ try {
   expect('in-flight cached run is re-read', ghCount('run') === inFlightRun + 1 && !third.lines.some((line) => line.startsWith('ci peerCI')));
   await cycle({ CYCLE_CACHE_DIR: cache2 });
   expect('finished cached run is not re-read', ghCount('run') === inFlightRun + 1);
+
+  const sentFor = (phrase) => cp.spawnSync(process.execPath, [path.join(scripts, 'cycle.cjs'), 'sent', 'peerB', phrase], { env: baseEnv, encoding: 'utf8' }).stdout.split('\n').filter(Boolean);
+  writeJournal(peerDefs[1], [
+    { ts: new Date(now - 60000).toISOString(), kind: 'instruct', text: 'never typed prompt' },
+    { ts: new Date(now - 30000).toISOString(), kind: 'result', status: 'blocked', acked: false },
+    { ts: new Date(now - 20000).toISOString(), kind: 'instruct', text: 'started prompt' },
+    { ts: new Date(now - 19000).toISOString(), kind: 'you', text: 'started prompt' },
+    { ts: new Date(now - 18000).toISOString(), kind: 'text', text: 'working' },
+    { ts: new Date(now - 17000).toISOString(), kind: 'result', status: 'turn_end', acked: true },
+  ]);
+  expect('sent: a prompt whose turn ended unacked is NOT STARTED, not DELIVERED', (sentFor('never typed prompt')[0] || '').startsWith('NOT STARTED (blocked, acked=false) peerB'));
+  expect('sent: an acked prompt is DELIVERED', (sentFor('started prompt')[0] || '').startsWith('DELIVERED peerB'));
+  const aliasRoot = path.join(fixture, 'alias');
+  fs.symlinkSync(path.dirname(checkouts.b), aliasRoot);
+  fs.writeFileSync(path.join(scripts, 'peers.local.json'), JSON.stringify(peerDefs.map((peer) => (peer.name === 'peerB' ? { ...peer, checkout: path.join(aliasRoot, path.basename(checkouts.b)) } : peer))));
+  expect('sent: a peer whose checkout is a symlink alias reads the journal of the real directory', (sentFor('started prompt')[0] || '').startsWith('DELIVERED peerB'));
+  fs.writeFileSync(path.join(scripts, 'peers.local.json'), JSON.stringify(peerDefs));
+  const orchHome = path.join(fixture, 'orch-home');
+  fs.mkdirSync(orchHome, { recursive: true });
+  fs.writeFileSync(path.join(orchHome, 'server.port'), String(sessionsServer.address().port) + '\n');
+  const recorded = await cycle({ ORCH_HOME: orchHome, ORCH_PORT: '1', CYCLE_CACHE_DIR: cache2 });
+  expect('the live sessions come from the port recorded in server.port over ORCH_PORT', containing(recorded.lines, 'peerA ENDED DUE').length === 1);
 
   const queueOut = cp.spawnSync(process.execPath, [path.join(scripts, 'cycle.cjs'), 'queue', 'peerA'], { env: baseEnv, encoding: 'utf8' }).stdout.split('\n').filter(Boolean);
   expect('queue command lists 0., - and numbered items, not DONE or held', queueOut.length === 6 && queueOut.includes('0. zero item') && queueOut.includes('- dash item'));
