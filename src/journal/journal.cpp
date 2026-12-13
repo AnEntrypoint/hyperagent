@@ -28,7 +28,7 @@ std::optional<std::string> nonempty(const std::optional<std::string>& value)
 Journal::Journal(std::string agent, std::string cwd, std::string harness,
                  std::optional<std::string> session_id, std::optional<Path> root)
     : agent_(std::move(agent))
-    , cwd_(core::paths::absolute_path(cwd))
+    , cwd_(core::paths::real_directory(cwd))
     , harness_(std::move(harness))
     , fallback_id_("peer-" + agent_)
     , session_id_(nonempty(session_id))

@@ -16,6 +16,7 @@ std::filesystem::path templates_dir();
 std::filesystem::path expand_user(std::string_view text);
 std::string absolute_path(std::string_view text);
 std::filesystem::path resolve(const std::filesystem::path& path);
+std::string real_directory(std::string_view cwd);
 std::string slug(std::string_view cwd);
 std::filesystem::path orch_home();
 std::filesystem::path journal_root();

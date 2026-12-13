@@ -208,6 +208,27 @@ diff "$TMP/expect2" "$TMP/actual2" || fail "the journal duplicates or misses rec
 [ "$(journal_results)" = "turn_end 4.3" ] || fail "the journal has an unexpected result set: $(journal_results)"
 echo "ok no record was duplicated while a job held the lock, and the turn after it was journaled once"
 
+SESSION2=7d1f0b3a-2c4e-4f6a-9b8d-1e2f3a4b5c6d
+mkdir -p "$TMP/real/work2"
+ln -s "$TMP/real" "$TMP/alias"
+REAL_WORK2=$(cd "$TMP/real/work2" && pwd -P)
+ALIAS_DIR=$HOME/.claude/projects/$(printf '%s' "$TMP/alias/work2" | sed 's/[^A-Za-z0-9]/-/g')
+mkdir -p "$ALIAS_DIR"
+: > "$ALIAS_DIR/$SESSION2.jsonl"
+node "$ROOT/tools/timeout-command.cjs" 60 "$CCBRIDGE" client --url "ws://127.0.0.1:$PORT/ws?resume=$SESSION2" --harness claude --session peer2 \
+    --cwd "$TMP/real/work2" "a turn in a session filed under an alias" > "$TMP/client2.out" 2>&1 \
+    || fail "the aliased client turn failed: $(cat "$TMP/client2.out")"
+[ -z "$(find "$HOME/.claude/projects" -name "$SESSION2.jsonl" -not -path "$ALIAS_DIR/*")" ] || fail "the aliased session was not resumed in place"
+ALIAS_JOURNAL=$ORCH_HOME/projects/$(printf '%s' "$REAL_WORK2" | sed 's/[^A-Za-z0-9]/-/g')/$SESSION2.jsonl
+R_ALIAS='{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Written to a transcript under an alias."}]}}'
+aliased_journaled() {
+    [ -f "$ALIAS_JOURNAL" ] && jq -e 'select(.kind == "text" and .text == "Written to a transcript under an alias.")' "$ALIAS_JOURNAL" >/dev/null 2>&1
+}
+sleep 2
+printf '%s\n' "$R_ALIAS" "$R_TURN" >> "$ALIAS_DIR/$SESSION2.jsonl"
+wait_until 60 aliased_journaled || fail "a turn written to a transcript filed under an aliased cwd never reached $ALIAS_JOURNAL"
+echo "ok a session whose transcript is filed under an aliased cwd is followed by its id and journaled under the real directory"
+
 stop_pid "$WATCH_PID"
 WATCH_PID=
 echo PASS

@@ -209,6 +209,11 @@ std::filesystem::path resolve(const std::filesystem::path& path)
     return ignored ? path : resolved;
 }
 
+std::string real_directory(std::string_view cwd)
+{
+    return resolve(absolute_path(cwd)).string();
+}
+
 std::string slug(std::string_view cwd)
 {
     const std::string absolute = absolute_path(cwd);
@@ -254,7 +259,7 @@ std::filesystem::path journal_root()
 std::filesystem::path project_dir(std::string_view cwd, const std::optional<std::filesystem::path>& root)
 {
     const std::filesystem::path base = root ? resolve(expand_user(root->string())) : journal_root();
-    return base / slug(cwd);
+    return base / slug(real_directory(cwd));
 }
 
 std::filesystem::path session_path(std::string_view cwd, std::string_view session_id,
