@@ -3,6 +3,7 @@
 #include "common/text.hpp"
 #include "common/time.hpp"
 
+#include <cctype>
 #include <chrono>
 #include <filesystem>
 #include <stdexcept>
@@ -22,6 +23,17 @@ namespace {
 
 constexpr std::string_view model_flag = "--model";
 constexpr std::string_view model_flag_assignment = "--model=";
+constexpr auto ready_settle = std::chrono::seconds(1);
+
+std::string letters_of(std::string_view pane) {
+    std::string letters;
+    for (const unsigned char symbol : pane) {
+        if (std::isalpha(symbol)) {
+            letters.push_back(static_cast<char>(symbol));
+        }
+    }
+    return letters;
+}
 
 long long current_process_id() {
 #if defined(_WIN32)
@@ -128,14 +140,32 @@ bool AgentSession::busy() const {
 
 bool AgentSession::wait_ready(std::chrono::seconds timeout) {
     const auto deadline = std::chrono::steady_clock::now() + timeout;
+    std::string seen;
+    auto unchanged_since = std::chrono::steady_clock::now();
     while (std::chrono::steady_clock::now() < deadline) {
-        if (harness_->pane_ready(pane())) {
-            std::this_thread::sleep_for(std::chrono::seconds(1));
+        const std::string current = pane();
+        const std::string letters = letters_of(current);
+        const auto now = std::chrono::steady_clock::now();
+        if (letters != seen) {
+            seen = letters;
+            unchanged_since = now;
+        } else if (harness_->pane_ready(current) && now - unchanged_since >= ready_settle) {
             return true;
         }
         std::this_thread::sleep_for(std::chrono::milliseconds(300));
     }
     return false;
+}
+
+void AgentSession::press_enter() {
+    Pty* target = nullptr;
+    {
+        std::lock_guard lock(screen_mutex_);
+        target = pty_.get();
+    }
+    if (target != nullptr) {
+        target->write("\r");
+    }
 }
 
 void AgentSession::send(std::string_view text) {

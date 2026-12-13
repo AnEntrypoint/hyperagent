@@ -28,6 +28,7 @@
 #include "orch/lock.hpp"
 #include "orch/projects.hpp"
 #include "orch/state.hpp"
+#include "orch/trust.hpp"
 #include "orch/websocket.hpp"
 
 namespace hyperagent::orch::turn {
@@ -301,16 +302,6 @@ bool trust_dialog_open(const std::string& name, double timeout_seconds)
     }
 }
 
-bool pane_idle_ready(const std::string& harness_name, const std::string& name)
-{
-    const std::string pane = ccbridge::capture(name);
-    try {
-        return harness::pane_ready(harness_name, pane) && !harness::pane_busy(harness_name, pane);
-    } catch (const std::exception&) {
-        return false;
-    }
-}
-
 bool is_busy(const std::string& harness_name, const std::string& pane)
 {
     try {
@@ -471,6 +462,128 @@ std::string target_of(const Value& job)
                             text_of(core::json::member(&job, "model")));
 }
 
+bool cancelled_now(const TurnOptions& options)
+{
+    return options.cancelled && options.cancelled->load();
+}
+
+bool input_idle(const std::string& harness_name, const std::string& pane)
+{
+    try {
+        return harness::pane_ready(harness_name, pane) && !harness::pane_busy(harness_name, pane)
+            && !harness::pane_queued(harness_name, pane);
+    } catch (const std::exception&) {
+        return false;
+    }
+}
+
+bool input_settled(const std::string& harness_name, const std::string& name, const TurnOptions& options)
+{
+    const double begun = epoch_now();
+    std::string seen;
+    double changed = begun;
+    while (epoch_now() - begun < config::launch_ready_timeout && !cancelled_now(options)) {
+        const std::string pane = ccbridge::capture(name);
+        if (has_marker(pane, config::trust_text)) {
+            return false;
+        }
+        const std::string print = pane_fingerprint(pane);
+        if (print != seen) {
+            seen = print;
+            changed = epoch_now();
+        } else if (input_idle(harness_name, pane) && epoch_now() - changed >= config::pane_settle) {
+            return true;
+        }
+        std::this_thread::sleep_for(std::chrono::duration<double>(config::pane_probe_interval));
+    }
+    return false;
+}
+
+bool live_hub_resumes(const std::string& name, const Value& job)
+{
+    const std::string resume = text_of(core::json::member(&job, "resume"));
+    if (resume.empty() || core::json::truthy(core::json::member(&job, "fork"))) {
+        return false;
+    }
+    try {
+        const Value live = ccbridge::fetch_sessions();
+        const Value* info = ccbridge::hub_info(live, name);
+        const Value* launch_args = core::json::member(info, "launch_args");
+        if (info == nullptr || !core::json::truthy(core::json::member(info, "alive")) || launch_args == nullptr
+            || !launch_args->is_array() || launch_args->size() != 2) {
+            return false;
+        }
+        bool found = false;
+        const std::string running = session_from_launch_args(*launch_args, found);
+        const std::string model = text_of(core::json::member(&job, "model"));
+        return found && running == resume && (model.empty() || model == text_of(core::json::member(info, "model")));
+    } catch (const std::exception&) {
+        return false;
+    }
+}
+
+std::unique_ptr<websocket::Client> connect_peer(const std::string& name, const std::string& harness_name,
+                                                const Value& launch, const TurnOptions& options)
+{
+    const bool resuming = core::json::truthy(core::json::member(&launch, "resume"))
+        || core::json::truthy(core::json::member(&launch, "continue"));
+    if (resuming && !live_hub_resumes(name, launch)) {
+        ccbridge::retire_hub(name);
+    }
+    const bool existing = ccbridge::hub_exists(name);
+    if (options.trust && !existing) {
+        trust::accept_folder(harness_name, text_of(core::json::member(&launch, "cwd")));
+    }
+    auto peer = std::make_unique<websocket::Client>(config::host(), config::port(), target_of(launch));
+    if (!existing && !input_settled(harness_name, name, options)
+        && has_marker(ccbridge::capture(name), config::trust_text)) {
+        std::cerr << "[orch] " << name << ": folder-trust dialog is open; a person must confirm it in the pane\n";
+    }
+    return peer;
+}
+
+std::string relaunch_session(const Value& job, const std::string& bound_session)
+{
+    const std::string resume = text_of(core::json::member(&job, "resume"));
+    if (!core::json::truthy(core::json::member(&job, "fork")) && !resume.empty()) {
+        return resume;
+    }
+    return bound_session;
+}
+
+enum class DeliveryStep {
+    wait,
+    submit,
+    resend,
+    relaunch,
+    undelivered,
+};
+
+DeliveryStep delivery_step(const std::string& harness_name, const std::string& pane, bool settled, double since_send,
+                           double since_first_send, int retries, bool can_relaunch)
+{
+    const DeliveryStep escalate = can_relaunch ? DeliveryStep::relaunch : DeliveryStep::undelivered;
+    if (is_busy(harness_name, pane)) {
+        return DeliveryStep::wait;
+    }
+    bool ready = false;
+    bool queued = false;
+    std::string held;
+    try {
+        ready = harness::pane_ready(harness_name, pane);
+        queued = harness::pane_queued(harness_name, pane);
+        held = harness::pane_input(harness_name, pane);
+    } catch (const std::exception&) {
+    }
+    if (!settled || !ready) {
+        return since_first_send >= config::launch_ready_timeout ? escalate : DeliveryStep::wait;
+    }
+    if (since_send >= config::prompt_retry_after && !queued && retries < config::prompt_retries) {
+        return held.empty() ? DeliveryStep::resend : DeliveryStep::submit;
+    }
+    return since_first_send >= config::turn_start_timeout ? escalate : DeliveryStep::wait;
+}
+
 void record_latest(Value& result, const Value& job)
 {
     const bool fork = core::json::truthy(core::json::member(&job, "fork"));
@@ -511,25 +624,20 @@ Value run_job(const Value& job, const TurnOptions& options)
         return started + seconds;
     };
 
+    std::string delivery = "sent";
     {
         SessionLock lock(name, options.timing.lock_wait);
-        const bool resuming = core::json::truthy(core::json::member(&job, "resume"))
-            || core::json::truthy(core::json::member(&job, "continue"));
-        if (resuming) {
-            ccbridge::retire_hub(name);
-        }
-        const bool existing = ccbridge::hub_exists(name);
-        websocket::Client peer(config::host(), config::port(), target_of(job));
-        if (options.trust && !existing && trust_dialog_open(name, 4.0)) {
-            std::cerr << "[orch] " << name
-                      << ": folder-trust dialog is open; a person must confirm it in the pane\n";
-        }
-        peer.send_text(prompt);
+        std::unique_ptr<websocket::Client> peer = connect_peer(name, harness_name, job, options);
+        peer->send_text(prompt);
         double sent = epoch_now();
+        double first_sent = sent;
         int retries = 0;
+        bool relaunched = false;
         double last = epoch_now();
         std::string pane_seen;
         double pane_changed = epoch_now();
+        std::string delivery_seen;
+        bool delivery_settled = false;
         double next_pane_check = epoch_now() + config::poll_interval - config::cancel_check_interval;
 
         while (true) {
@@ -544,7 +652,7 @@ Value run_job(const Value& job, const TurnOptions& options)
             }
             const auto wait = std::min({remaining, config::poll_interval,
                                         options.cancelled ? config::cancel_check_interval : config::poll_interval});
-            const auto event = peer.next(std::chrono::milliseconds(static_cast<long>(wait * 1000.0)));
+            const auto event = peer->next(std::chrono::milliseconds(static_cast<long>(wait * 1000.0)));
             if (event.kind == websocket::EventKind::timeout) {
                 const double now = epoch_now();
                 if (now < next_pane_check) {
@@ -555,14 +663,6 @@ Value run_job(const Value& job, const TurnOptions& options)
                     status = "stopped";
                     break;
                 }
-                if (!acked && text_parts.empty() && retries < config::prompt_retries
-                    && now - sent >= config::prompt_retry_after && pane_idle_ready(harness_name, name)) {
-                    peer.send_text(prompt);
-                    sent = now;
-                    ++retries;
-                    last = now;
-                    continue;
-                }
                 if (now - sent >= config::local_command_settle) {
                     const std::string pane = ccbridge::capture(name);
                     if (local_command_done(harness_name, prompt, pane)) {
@@ -570,6 +670,43 @@ Value run_job(const Value& job, const TurnOptions& options)
                         status = "turn_end";
                         break;
                     }
+                }
+                const bool turn_started = acked || !text_parts.empty() || !tool_names.empty();
+                if (!turn_started) {
+                    const std::string pane = ccbridge::capture(name);
+                    const std::string print = pane_fingerprint(pane);
+                    delivery_settled = print == delivery_seen;
+                    delivery_seen = print;
+                    const std::string session = relaunch_session(job, output.bound() ? output.session() : "");
+                    const DeliveryStep step = delivery_step(harness_name, pane, delivery_settled, now - sent,
+                                                            now - first_sent, retries,
+                                                            !relaunched && !session.empty());
+                    if (step == DeliveryStep::submit || step == DeliveryStep::resend) {
+                        peer->send_text(step == DeliveryStep::submit ? std::string(config::submit_key) : prompt);
+                        delivery = step == DeliveryStep::submit ? "submitted" : "resent";
+                        sent = now;
+                        last = now;
+                        ++retries;
+                    } else if (step == DeliveryStep::relaunch) {
+                        peer->close();
+                        Value again = job;
+                        again["resume"] = session;
+                        again.erase("continue");
+                        again.erase("fork");
+                        ccbridge::retire_hub(name);
+                        peer = connect_peer(name, harness_name, again, options);
+                        peer->send_text(prompt);
+                        delivery = "relaunched";
+                        relaunched = true;
+                        retries = 0;
+                        sent = first_sent = last = epoch_now();
+                        delivery_seen.clear();
+                    } else if (step == DeliveryStep::undelivered) {
+                        tail = ccbridge::pane_tail(pane);
+                        status = "undelivered";
+                        break;
+                    }
+                    continue;
                 }
                 if (options.timing.idle_exit > 0 && now - last >= options.timing.idle_exit) {
                     const std::string pane = ccbridge::capture(name);
@@ -622,10 +759,10 @@ Value run_job(const Value& job, const TurnOptions& options)
                 output.append("raw", frame);
             }
         }
-        peer.close();
+        peer->close();
     }
 
-    if (status == "timeout" || status == "blocked" || status == "stalled") {
+    if (status == "timeout" || status == "blocked" || status == "stalled" || status == "undelivered") {
         tail = ccbridge::pane_tail(ccbridge::capture(name));
     }
     Value tail_value = Value::array();
@@ -655,6 +792,7 @@ Value run_job(const Value& job, const TurnOptions& options)
     result["status"] = status;
     result["text"] = response;
     result["acked"] = acked;
+    result["delivery"] = delivery;
     result["pane_tail"] = tail_value;
     result["tool_names"] = tool_names;
     result["duration_s"] = core::clock::round_to(epoch_now() - started, 1);
@@ -691,6 +829,9 @@ Value start_one(const Value& job, double settle, bool trust, double lock_wait)
                 existing = false;
                 restarted = true;
             }
+        }
+        if (trust && !existing) {
+            trust::accept_folder(text_of(core::json::member(&job, "harness")), text_of(core::json::member(&job, "cwd")));
         }
         websocket::Client peer(config::host(), config::port(), target_of(job));
         if (trust && !existing) {
@@ -736,7 +877,12 @@ std::string transcript_of(const std::string& harness_name, const std::string& cw
             return text_of(core::json::member(&session, "path"));
         }
     }
-    return "";
+    try {
+        const auto found = harness::find(harness_name, session_id);
+        return found ? text_of(core::json::member(&*found, "path")) : std::string();
+    } catch (const std::exception&) {
+        return "";
+    }
 }
 
 void skip_to(PeerFollow& follow, std::uintmax_t size)

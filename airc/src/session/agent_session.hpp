@@ -40,6 +40,7 @@ public:
     bool busy() const;
     bool wait_ready(std::chrono::seconds timeout = std::chrono::seconds(60));
     void send(std::string_view text);
+    void press_enter();
     std::vector<Event> events(const KindSet& kinds);
 
     const std::string& name() const;

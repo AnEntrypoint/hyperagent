@@ -351,6 +351,62 @@ void log_launch_argv(int argc, char** argv)
     out << record.dump() << '\n';
 }
 
+long long env_ms(const char* name)
+{
+    const char* value = std::getenv(name);
+    return value == nullptr || *value == '\0' ? 0 : std::max<long long>(0, std::atoll(value));
+}
+
+bool take_flag_file(const char* name)
+{
+    const char* value = std::getenv(name);
+    if (value == nullptr || *value == '\0') return false;
+    std::error_code ec;
+    return fs::remove(value, ec);
+}
+
+fs::path claude_config_path(const char* home)
+{
+    const char* config_dir = std::getenv("CLAUDE_CONFIG_DIR");
+    return config_dir != nullptr && *config_dir != '\0' ? fs::path(config_dir) / ".claude.json"
+                                                         : fs::path(home) / ".claude.json";
+}
+
+bool folder_trusted(const char* home, const std::string& cwd)
+{
+    std::ifstream in(claude_config_path(home), std::ios::binary);
+    if (!in) return false;
+    const json config = json::parse(in, nullptr, false);
+    if (!config.is_object() || !config.contains("projects") || !config["projects"].is_object()) return false;
+    const json& projects = config["projects"];
+    if (!projects.contains(cwd) || !projects[cwd].is_object()) return false;
+    return projects[cwd].value("hasTrustDialogAccepted", false);
+}
+
+void draw_loading()
+{
+    write_all("\x1b[2J\x1b[H  resuming conversation, loading history\r\n");
+}
+
+void draw_trust_dialog(const std::string& cwd)
+{
+    std::string out = "\x1b[2J\x1b[H";
+    out += " Do you trust the files in this folder?\r\n\r\n " + cwd + "\r\n\r\n";
+    out += " > 1. No, exit\r\n   2. Yes, I trust this folder\r\n\r\n";
+    out += " Enter to confirm \xc2\xb7 Esc to exit\r\n";
+    write_all(out);
+}
+
+fs::path find_session_anywhere(const fs::path& projects_root, const std::string& session_id)
+{
+    std::error_code ec;
+    for (const auto& entry : fs::directory_iterator(projects_root, ec)) {
+        const fs::path candidate = entry.path() / (session_id + ".jsonl");
+        if (fs::is_regular_file(candidate, ec)) return candidate;
+    }
+    return {};
+}
+
 fs::path newest_transcript(const fs::path& dir)
 {
     fs::path best;
@@ -389,6 +445,9 @@ int main(int argc, char** argv)
         session_id = *options.resume;
         transcript = project_dir / (session_id + ".jsonl");
         if (!fs::is_regular_file(transcript)) {
+            transcript = find_session_anywhere(project_dir.parent_path(), session_id);
+        }
+        if (transcript.empty() || !fs::is_regular_file(transcript)) {
             std::printf("No conversation found with session ID: %s\n", session_id.c_str());
             return 1;
         }
@@ -421,15 +480,47 @@ int main(int argc, char** argv)
         ::tcsetattr(STDIN_FILENO, TCSANOW, &raw);
     }
 
+    char buffer[4096];
+    if (std::getenv("FAKE_CLAUDE_TRUST_DIALOG") != nullptr && !folder_trusted(home, cwd)) {
+        draw_trust_dialog(cwd);
+        for (ssize_t count = ::read(STDIN_FILENO, buffer, sizeof buffer); count > 0;
+             count = ::read(STDIN_FILENO, buffer, sizeof buffer)) {
+            if (std::string_view(buffer, static_cast<std::size_t>(count)).find('\r') != std::string_view::npos) break;
+        }
+        if (have_terminal) ::tcsetattr(STDIN_FILENO, TCSANOW, &saved);
+        return 1;
+    }
+    const long long load_ms = take_flag_file("FAKE_CLAUDE_SLOW_LOAD_ONCE") ? env_ms("FAKE_CLAUDE_LOAD_MS") : 0;
+    if (load_ms > 0) {
+        draw_loading();
+        const auto loaded_at = std::chrono::steady_clock::now() + std::chrono::milliseconds(load_ms);
+        while (std::chrono::steady_clock::now() < loaded_at) {
+            ::tcflush(STDIN_FILENO, TCIFLUSH);
+            std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        }
+        ::tcflush(STDIN_FILENO, TCIFLUSH);
+    }
+    const bool deaf = take_flag_file("FAKE_CLAUDE_DEAF_ONCE");
+    bool swallow_enter = take_flag_file("FAKE_CLAUDE_SWALLOW_ENTER_ONCE");
+
     Session session(transcript, session_id, cwd, options.model);
     session.draw(false);
     std::string inbox;
     bool pasting = false;
-    char buffer[4096];
     for (;;) {
         const ssize_t count = ::read(STDIN_FILENO, buffer, sizeof buffer);
         if (count <= 0) break;
+        if (deaf) continue;
         inbox.append(buffer, static_cast<std::size_t>(count));
+        if (swallow_enter) {
+            const auto closed = inbox.rfind(paste_close);
+            const bool typed = closed != std::string::npos || !session.input().empty();
+            const auto enter = inbox.find('\r', closed == std::string::npos ? 0 : closed);
+            if (typed && enter != std::string::npos) {
+                inbox.erase(enter, 1);
+                swallow_enter = false;
+            }
+        }
         for (const auto& prompt : consume_input(inbox, session.input(), pasting)) {
             session.run_turn(prompt, turn_pause_ms());
         }

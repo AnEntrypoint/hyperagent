@@ -63,7 +63,8 @@ Channel: records whose timestamp is more than 3 s before the hub started are ski
 
 Frames:
 
-- Client to server: a text frame is a prompt. Blank frames are ignored.
+- Client to server: a text frame is a prompt, pasted then submitted with Enter after the template's `submit_delay`. A frame that is exactly `\r` presses Enter alone. Other blank frames are ignored.
+- A hub types its queue once a ready marker is on the pane and the pane's letters have been unchanged for 1 s. A hub that is not ready after 60 s keeps checking and types its queue when it becomes ready.
 - Server to client, `plain`: text as it is produced; an empty frame ends the turn.
 - Server to client, `tagged`: `t:` text, `k:` thinking, `u:` tool, `r:` result, `y:` you, `e:` turn end.
 - A client attaching mid-turn receives only events produced after it attaches. Nothing is replayed.

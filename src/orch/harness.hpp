@@ -19,5 +19,7 @@ std::optional<Value> find(const std::string& harness, const std::string& session
 std::string selector_kind(const std::string& harness, const std::string& selector);
 bool pane_busy(const std::string& harness, const std::string& pane);
 bool pane_ready(const std::string& harness, const std::string& pane);
+bool pane_queued(const std::string& harness, const std::string& pane);
+std::string pane_input(const std::string& harness, const std::string& pane);
 
 }

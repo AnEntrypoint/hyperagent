@@ -17,6 +17,9 @@
 
 #include <filesystem>
 #include <mutex>
+
+#include <boost/asio/io_context.hpp>
+#include <boost/asio/ip/tcp.hpp>
 #include <stdexcept>
 #include <system_error>
 
@@ -186,6 +189,47 @@ bool server_answers()
     return server_alive() || server_alive(slow_server_probe_seconds);
 }
 
+constexpr int port_fallback_span = 100;
+
+bool port_free(const std::string& host, int port)
+{
+    try {
+        boost::asio::io_context io;
+        boost::asio::ip::tcp::resolver resolver(io);
+        const auto endpoints = resolver.resolve(host, std::to_string(port));
+        for (const auto& endpoint : endpoints) {
+            boost::asio::ip::tcp::acceptor acceptor(io);
+            boost::system::error_code error;
+            acceptor.open(endpoint.endpoint().protocol(), error);
+            acceptor.set_option(boost::asio::socket_base::reuse_address(true), error);
+            acceptor.bind(endpoint.endpoint(), error);
+            if (error) {
+                return false;
+            }
+        }
+        return true;
+    } catch (const std::exception&) {
+        return false;
+    }
+}
+
+void choose_server_port()
+{
+    std::error_code ignored;
+    std::filesystem::remove(config::recorded_port_file(), ignored);
+    const std::string configured = config::configured_port();
+    if (server_answers() || port_free(config::host(), std::stoi(configured))) {
+        return;
+    }
+    for (int candidate = std::stoi(configured) + 1;
+         candidate <= 65535 && candidate <= std::stoi(configured) + port_fallback_span; ++candidate) {
+        if (port_free(config::host(), candidate)) {
+            core::files::write_bytes(config::recorded_port_file(), std::to_string(candidate));
+            return;
+        }
+    }
+}
+
 }
 
 Value fetch_sessions()
@@ -339,6 +383,10 @@ void ensure_server()
     if (server_answers()) {
         return;
     }
+    choose_server_port();
+    if (server_answers()) {
+        return;
+    }
     const std::string binary = ccbridge_binary();
     const ProcessId child = spawn_detached(binary);
     bool child_exited = false;
@@ -370,6 +418,7 @@ void stop_server_process()
     }
     std::error_code ignored;
     std::filesystem::remove(pid_file, ignored);
+    std::filesystem::remove(config::recorded_port_file(), ignored);
 }
 
 }

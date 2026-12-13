@@ -140,15 +140,27 @@ fs::path claude_transcript_root()
     return fs::path(home_dir()) / ".claude" / "projects";
 }
 
-fs::path claude_project_dir(const std::string& cwd)
+std::vector<fs::path> claude_project_dirs(const std::string& cwd)
 {
-    return claude_transcript_root() / mangle_project_name(core::paths::absolute_path(cwd));
+    const fs::path spelled = claude_transcript_root() / mangle_project_name(core::paths::absolute_path(cwd));
+    const fs::path real = claude_transcript_root() / mangle_project_name(core::paths::real_directory(cwd));
+    return spelled == real ? std::vector<fs::path>{spelled} : std::vector<fs::path>{spelled, real};
+}
+
+std::vector<fs::path> claude_transcripts(const std::string& cwd)
+{
+    std::vector<fs::path> paths;
+    for (const auto& directory : claude_project_dirs(cwd)) {
+        const auto entries = child_entries(directory);
+        paths.insert(paths.end(), entries.begin(), entries.end());
+    }
+    return paths;
 }
 
 Value claude_sessions(const std::string& cwd)
 {
     std::vector<Value> rows;
-    for (const auto& path : child_entries(claude_project_dir(cwd))) {
+    for (const auto& path : claude_transcripts(cwd)) {
         const std::string file = path.filename().string();
         if (!file.ends_with(jsonl_suffix)) {
             continue;
@@ -557,6 +569,7 @@ std::string freebuff_selector_kind(const std::string& selector)
 constexpr std::string_view claude_busy_marker{"esc to interrupt"};
 constexpr std::string_view claude_prompt_glyph{"❯"};
 constexpr std::string_view claude_title_marker{"Claude Code"};
+constexpr std::string_view claude_queued_marker{"Press up to edit queued messages"};
 constexpr std::string_view codex_busy_marker{"esc to interrupt"};
 constexpr std::string_view codex_prompt_marker{"Ask Codex to do anything"};
 constexpr std::string_view codex_onboarding_marker{"to get started, describe a task"};
@@ -646,6 +659,28 @@ bool pane_ready(const std::string& harness, const std::string& pane)
     }
     return contains(pane, freebuff_prompt_marker) || contains(pane, freebuff_ready_marker)
         || contains(pane, freebuff_busy_marker);
+}
+
+bool pane_queued(const std::string& harness, const std::string& pane)
+{
+    require_known(harness);
+    return is_claude_family(harness) && contains(pane, claude_queued_marker);
+}
+
+std::string pane_input(const std::string& harness, const std::string& pane)
+{
+    require_known(harness);
+    if (!is_claude_family(harness)) {
+        return "";
+    }
+    std::string input;
+    for (const auto& line : core::text::splitlines(pane)) {
+        const std::string_view stripped = core::text::strip(line);
+        if (stripped.starts_with(claude_prompt_glyph)) {
+            input = std::string(core::text::strip(stripped.substr(claude_prompt_glyph.size())));
+        }
+    }
+    return input == claude_queued_marker ? std::string() : input;
 }
 
 }

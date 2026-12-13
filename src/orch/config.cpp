@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <stdexcept>
 
+#include "core/files.hpp"
 #include "core/install.hpp"
 #include "core/paths.hpp"
 #include "core/text.hpp"
@@ -39,9 +40,26 @@ std::string host()
     return environment_or("ORCH_HOST", core::install::value("ORCH_HOST").value_or(std::string(default_host)));
 }
 
-std::string port()
+std::string configured_port()
 {
     return environment_or("ORCH_PORT", core::install::value("ORCH_PORT").value_or(std::string(default_port)));
+}
+
+std::filesystem::path recorded_port_file()
+{
+    return orch_dir() / "server.port";
+}
+
+std::string port()
+{
+    const auto recorded = core::files::read_bytes(recorded_port_file());
+    if (recorded) {
+        const std::string text(core::text::strip(*recorded));
+        if (!text.empty() && text.size() <= 5 && text.find_first_not_of("0123456789") == std::string::npos) {
+            return text;
+        }
+    }
+    return configured_port();
 }
 
 std::string base_url()

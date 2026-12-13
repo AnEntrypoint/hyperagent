@@ -60,7 +60,8 @@ constexpr int liveness_check_ticks = 20;
 constexpr auto longest_reap_interval = std::chrono::seconds(60);
 constexpr auto shortest_reap_interval = std::chrono::seconds(1);
 constexpr auto ready_timeout = std::chrono::seconds(60);
-constexpr auto ready_probe = std::chrono::seconds(1);
+constexpr auto ready_probe = std::chrono::seconds(3);
+constexpr std::string_view submit_frame = "\r";
 constexpr auto websocket_idle_timeout = std::chrono::seconds(60);
 constexpr auto http_idle_timeout = std::chrono::seconds(75);
 constexpr std::size_t pane_tail_lines = 12;
@@ -542,6 +543,7 @@ private:
     void wait_for_stop_request();
     void finish();
     bool stop_requested() const;
+    bool ready_now() const;
     void send_text(const std::string& text);
     void emit(const std::vector<Event>& events);
     void broadcast(const std::string& text);
@@ -759,6 +761,11 @@ bool Hub::finished() const {
     return finished_;
 }
 
+bool Hub::ready_now() const {
+    std::lock_guard lock(mutex_);
+    return ready_;
+}
+
 bool Hub::stop_requested() const {
     std::lock_guard lock(mutex_);
     return stop_requested_;
@@ -860,7 +867,11 @@ void Hub::flush_queue(bool ready) {
 
 void Hub::send_text(const std::string& text) {
     try {
-        session_.send(text);
+        if (text == submit_frame) {
+            session_.press_enter();
+        } else {
+            session_.send(text);
+        }
     } catch (const std::exception&) {
     }
 }
@@ -878,6 +889,11 @@ void Hub::pump() {
             if (ready_) {
                 outgoing.swap(queued_);
             }
+        }
+        if (!ready_now() && session_.wait_ready(ready_probe)) {
+            std::lock_guard lock(mutex_);
+            ready_ = true;
+            outgoing.swap(queued_);
         }
         for (const auto& text : outgoing) {
             send_text(text);
@@ -1039,7 +1055,7 @@ void WsConnection::read_next() {
         }
         if (self->ws_.got_text()) {
             std::string text = beast::buffers_to_string(self->buffer_.data());
-            if (self->hub_ && !is_blank(text)) {
+            if (self->hub_ && (text == submit_frame || !is_blank(text))) {
                 self->hub_->submit(std::move(text));
             }
         }

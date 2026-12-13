@@ -127,6 +127,11 @@ add_test(NAME follow_transcript
         bash ${CMAKE_CURRENT_SOURCE_DIR}/tests/follow_transcript.sh)
 set_tests_properties(follow_transcript PROPERTIES TIMEOUT 180)
 
+add_test(NAME delivery
+    COMMAND ${CMAKE_COMMAND} -E env HYPERAGENT_BUILD=${CMAKE_BINARY_DIR}
+        bash ${CMAKE_CURRENT_SOURCE_DIR}/tests/delivery.sh)
+set_tests_properties(delivery PROPERTIES TIMEOUT 600)
+
 add_test(NAME watch_start
     COMMAND ${CMAKE_COMMAND} -E env HYPERAGENT_BUILD=${CMAKE_BINARY_DIR}
         bash ${CMAKE_CURRENT_SOURCE_DIR}/tests/watch_start.sh)
