@@ -253,7 +253,7 @@ function myTurn(name) {
 
 function firstSlotNeedMb(ticket) {
     const projectPeak = expectedPeakMb(ticket);
-    const first = projectPeak ? Math.max(LEARN_MIN_SECOND_MB, projectPeak) : FIRST_SLOT_MB;
+    const first = ticket.learnedMb ? Math.max(LEARN_MIN_SECOND_MB, ticket.learnedMb) : projectPeak ? Math.min(FIRST_SLOT_MB, Math.max(LEARN_MIN_SECOND_MB, projectPeak)) : FIRST_SLOT_MB;
     return Math.max(first, ticket.minMb || 0);
 }
 
