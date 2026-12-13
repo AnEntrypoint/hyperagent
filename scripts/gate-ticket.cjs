@@ -238,6 +238,7 @@ function myTurn(name) {
     const next = tickets.find((ticket) => !ticket.granted && !ticket.quick);
     if (running.length >= SLOTS) return false;
     if (next?.name !== name) {
+        if (next && mine && running.length === 0 && !hostHasRoom(firstSlotNeedMb(next))) return hostHasRoom(firstSlotNeedMb(mine));
         if (!next || running.length === 0 || running.some((ticket) => ticket.exclusive) || !mine || mine.exclusive) return false;
         if (next.exclusive) return mine.lastRan > 0 && mine.lastRan <= SHORT_RUN_S && (!isStarving(next) || endsBeforeRunning(mine, running)) && hostHasRoom(secondSlotNeedMb(mine) + headroomMb(running));
         const headStarving = isStarving(next);
