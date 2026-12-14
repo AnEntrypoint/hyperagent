@@ -100,3 +100,5 @@ hyperagent orchestrates the projects beside it. Peers are Claude Code (or codex,
 - An unwritable `$HOME/.config/chromium` (a root-owned one appears after some restarts) makes every direct Chromium launch die with `chrome_crashpad_handler: --database is required` and no DevTools port; `scripts/restore-caches.sh` moves it aside.
 - On this host the tool caches live under /config/.cache/tools (scripts/restore-caches.sh with HYPERAGENT_CACHE set); /workspace does not exist here.
 - /tmp on this host is a 7.5 GB tmpfs, so files left there take RAM and swap. Scratch, browser profiles and build trees go under /data/workspace/tmp; anything in /tmp older than a day and held open by no process is regenerable and may be removed (2026-12-14: 2,023 stale entries, about 2.1 GB, including 40 leftover chrome-profile-zt-* directories, were removed).
+
+GitHub Actions is where builds and checks run (owner, 2026-12-14): bevy, gm, pw and oscraft are public repositories, so their standard Linux runners have 4 vCPUs and 16 GB of memory with no minute limit, against this host's 15 GB shared by every peer. The local gate remains for windows that need this host.

@@ -58,7 +58,7 @@ Anything that waits, repeats or blocks is a defect, whatever the work.
 ## The gate
 
 - A heavy window (a compile, a browser, many parallel test processes) starts through the gate, detached, with its output in a file: `GATE_TREE=$(git rev-parse --short HEAD) setsid nohup node scripts/gate-ticket.cjs run <project>-<part> -- <command> > <result file> 2>&1 < /dev/null &`. Its last line is `<PART>_DONE <exit code>`. Started any other way, it dies with its shell.
-- A compile, `cargo build`, `zig build`, `cmake --build` or browser run in the turn's own shell is a defect even when it looks short: it holds build locks other windows wait on and runs outside the memory check. Only `cargo check` of a single crate and single-file syntax checks run in the turn; everything else is a gate window with its own target directory.
+- A compile, `cargo build`, `zig build`, `cmake --build` or browser run in the turn's own shell is a defect even when it looks short: it holds build locks other windows wait on and runs outside the memory check. Only `cargo check` of a single crate and single-file syntax checks run in the turn; everything else runs in a GitHub Actions workflow, or as a gate window with its own target directory when it needs this host.
 - A gate label starts with the project's name and a dash (`<project>-<part>`). The gate orders turns and the dispatcher counts a peer's windows by that prefix, so an unprefixed label is invisible to both.
 - A label that already passed on its `GATE_TREE` prints CACHED and runs nothing. Set `GATE_FORCE=1` only when its code or its witness changed. Queue a window only on a tree that is final for it.
 - A rerun of a red check records its changed code or witness and the reason before a ticket exists; a launcher without that record queues nothing.
@@ -84,7 +84,9 @@ Every witness that polls ends the moment each party it waits on is done or has f
 
 A queued ticket whose expected memory cannot fit beside the running windows drains the gate at once: later tickets stop overtaking it, the running windows finish, and it runs alone. Size GATE_EXPECT_MB from a measured peak, not a guess, since an oversized expectation forces a drain.
 
-No turn waits on CI: push and end the turn. The dispatcher reads each project's CI result when the run finishes (the ci lines of the cycle), and a red workflow on main goes to the top of that project's list and is fixed in the next turn. CI runs builds, not checks (checks run on this host through the gate), so a workflow step that only checks, lints or tests is removed from CI; a build step is kept as fast as it can be (cached toolchains and dependencies, pinned actions, no duplicate jobs, parallel matrix legs).
+Builds, test suites and browser witnesses run on GitHub Actions, not on this host: a hosted runner has its own memory, so no window waits for room and no build swaps a peer out. Push the tree to a branch (or main) and let the workflow build and check it; main moves only to a commit whose run is green. Every workflow is tuned for speed and the run time is the measure: cached toolchains, dependencies and compiler outputs (rust-cache or sccache, ccache, npm and browser caches) keyed on lockfiles, pinned actions, parallel matrix legs and test shards, no duplicate jobs, concurrency groups that cancel superseded runs, and artifacts handed between jobs instead of rebuilt. A step slower than its previous run is a defect with its timing. The local gate is kept only for a window that needs this host (its live services, its own browser or hardware); everything else that the gate used to run moves into a workflow.
+
+No turn waits on CI: push and end the turn. The dispatcher reads each project's CI result when the run finishes (the ci lines of the cycle), and a red workflow goes to the top of that project's list and is fixed in the next turn.
 
 ## Pushing
 
