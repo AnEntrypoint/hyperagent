@@ -158,6 +158,7 @@ void record_server_process(ProcessId server, const std::string& binary)
     const auto dir = config::orch_dir();
     core::files::write_bytes(dir / "server.pid", std::to_string(server));
     core::files::write_bytes(dir / "server.binary", binary);
+    core::files::write_bytes(config::recorded_port_file(), config::port());
 }
 
 class ServerStartLock {

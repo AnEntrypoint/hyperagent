@@ -23,6 +23,7 @@
 #include "orch/ccbridge.hpp"
 #include "orch/config.hpp"
 #include "orch/harness.hpp"
+#include "orch/lock.hpp"
 #include "orch/orch.hpp"
 #include "orch/projects.hpp"
 #include "orch/turn.hpp"
@@ -294,12 +295,18 @@ std::string instruct(const Value& args)
     if (flag_arg(args, "wait", false)) {
         return orch::render_turn(orch::turn::run_job(prepared.job, prepared.options), prepared.tools);
     }
+    const std::string name = core::json::py_str(core::json::member(&prepared.job, "name"));
+    const Value holder = orch::session_lock_holder(name);
     Value out = Value::object();
     out["turn_id"] = start_instruct(prepared);
     out["name"] = field(prepared.job, "name");
     out["harness"] = field(prepared.job, "harness");
     out["model"] = field(prepared.job, "model");
-    out["state"] = "running";
+    out["state"] = holder.is_null() ? "running" : "waiting_for_lock";
+    if (!holder.is_null()) {
+        out["waiting_for_lock"] = orch::describe_lock_holder(name, holder);
+        out["lock_holder"] = holder;
+    }
     return dumps_indented(out);
 }
 
@@ -507,9 +514,14 @@ ResumeOutcome resume(const Value& args, bool as_task)
             outcome.text = prompted(orch::turn::run_job(job, options));
             return outcome;
         }
+        const Value holder = orch::session_lock_holder(name);
         outcome.turn_id = turn_book().start(job, options, prompted);
         Value out = Value::object();
-        out["state"] = "running";
+        out["state"] = holder.is_null() ? "running" : "waiting_for_lock";
+        if (!holder.is_null()) {
+            out["waiting_for_lock"] = orch::describe_lock_holder(name, holder);
+            out["lock_holder"] = holder;
+        }
         out["project"] = name;
         out["cwd"] = field(job, "cwd");
         out["harness"] = field(job, "harness");

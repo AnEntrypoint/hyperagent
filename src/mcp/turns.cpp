@@ -15,6 +15,7 @@
 #include "core/clock.hpp"
 #include "mcp/args.hpp"
 #include "orch/config.hpp"
+#include "orch/lock.hpp"
 #include "orch/turn.hpp"
 
 namespace hyperagent::mcp {
@@ -37,6 +38,7 @@ struct Record {
     double updated = 0.0;
     std::optional<double> ttl_ms;
     std::shared_ptr<std::atomic<bool>> cancelled = std::make_shared<std::atomic<bool>>(false);
+    std::shared_ptr<std::atomic<bool>> lock_held = std::make_shared<std::atomic<bool>>(false);
     std::mutex mutex;
     std::condition_variable changed;
     std::string status = status_working;
@@ -209,6 +211,7 @@ std::string TurnBook::start(const Value& job, orch::TurnOptions options, TurnRen
     const std::string turn_id = make_turn_id();
     const auto record = add_record(turn_id, core::json::str_or_empty(core::json::member(&job, "name")));
     options.cancelled = record->cancelled;
+    options.lock_held = record->lock_held;
     std::thread([turn_id, record, job, options, render]() {
         Value outcome;
         std::optional<Value> call_result;
@@ -281,6 +284,13 @@ Value TurnBook::collect(const std::string& turn_id, double wait_seconds)
     if (!record->result.has_value()) {
         out["state"] = record->status == status_cancelled ? status_cancelled : "running";
         out["elapsed_s"] = core::clock::round_to(core::clock::now_epoch() - record->started, 1);
+        if (!record->lock_held->load()) {
+            const Value holder = orch::session_lock_holder(record->name);
+            if (!holder.is_null()) {
+                out["waiting_for_lock"] = orch::describe_lock_holder(record->name, holder);
+                out["lock_holder"] = holder;
+            }
+        }
         return out;
     }
     out["state"] = "done";

@@ -1,6 +1,10 @@
 #include "core/platform.hpp"
 
+#include <algorithm>
 #include <cstdlib>
+#include <fstream>
+#include <iterator>
+#include <system_error>
 #include <stdexcept>
 
 #if defined(_WIN32)
@@ -166,6 +170,21 @@ std::size_t terminal_columns()
     return 0;
 }
 
+ProcessId current_process()
+{
+    return static_cast<ProcessId>(::GetCurrentProcessId());
+}
+
+std::string process_namespace()
+{
+    return "";
+}
+
+std::string current_command()
+{
+    return "";
+}
+
 ProcessId spawn_detached(const std::vector<std::string>& argv, const std::vector<std::string>& environment,
                          const std::filesystem::path& directory, const std::filesystem::path& log)
 {
@@ -271,6 +290,29 @@ std::size_t terminal_columns()
         return size.ws_col;
     }
     return 0;
+}
+
+ProcessId current_process()
+{
+    return static_cast<ProcessId>(::getpid());
+}
+
+std::string process_namespace()
+{
+    std::error_code error;
+    const auto target = std::filesystem::read_symlink("/proc/self/ns/pid", error);
+    return error ? std::string() : target.string();
+}
+
+std::string current_command()
+{
+    std::ifstream input("/proc/self/cmdline", std::ios::binary);
+    std::string raw((std::istreambuf_iterator<char>(input)), std::istreambuf_iterator<char>());
+    while (!raw.empty() && raw.back() == '\0') {
+        raw.pop_back();
+    }
+    std::replace(raw.begin(), raw.end(), '\0', ' ');
+    return raw;
 }
 
 #endif

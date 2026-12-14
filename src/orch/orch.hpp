@@ -31,6 +31,7 @@ struct TurnOptions {
     bool tools = false;
     bool trust = true;
     std::shared_ptr<std::atomic<bool>> cancelled;
+    std::shared_ptr<std::atomic<bool>> lock_held;
 };
 
 struct ProjectSelector {

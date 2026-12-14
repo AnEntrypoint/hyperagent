@@ -33,6 +33,9 @@ bool is_executable(const std::filesystem::path& path);
 [[noreturn]] void exec_program(const std::vector<std::string>& argv);
 void set_default_environment(const char* name, const char* value);
 std::size_t terminal_columns();
+ProcessId current_process();
+std::string process_namespace();
+std::string current_command();
 
 #if defined(_WIN32)
 std::wstring wide(const std::string& text);

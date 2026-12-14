@@ -584,6 +584,14 @@ DeliveryStep delivery_step(const std::string& harness_name, const std::string& p
     return since_first_send >= config::turn_start_timeout ? escalate : DeliveryStep::wait;
 }
 
+LockWaitNotice announce_lock_wait(const std::string& name)
+{
+    return [name](const Value& holder) {
+        std::cerr << "[orch] " << name << ": waiting for the session lock; " << describe_lock_holder(name, holder)
+                  << "\n";
+    };
+}
+
 void record_latest(Value& result, const Value& job)
 {
     const bool fork = core::json::truthy(core::json::member(&job, "fork"));
@@ -626,7 +634,10 @@ Value run_job(const Value& job, const TurnOptions& options)
 
     std::string delivery = "sent";
     {
-        SessionLock lock(name, options.timing.lock_wait);
+        SessionLock lock(name, options.timing.lock_wait, options.cancelled.get(), announce_lock_wait(name));
+        if (options.lock_held) {
+            options.lock_held->store(true);
+        }
         std::unique_ptr<websocket::Client> peer = connect_peer(name, harness_name, job, options);
         peer->send_text(prompt);
         double sent = epoch_now();
@@ -815,7 +826,7 @@ Value start_one(const Value& job, double settle, bool trust, double lock_wait)
     bool restarted = false;
     ccbridge::ensure_server();
     {
-        SessionLock lock(name, lock_wait);
+        SessionLock lock(name, lock_wait, nullptr, announce_lock_wait(name));
         if (resuming) {
             ccbridge::retire_hub(name);
         }
