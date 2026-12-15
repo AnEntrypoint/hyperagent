@@ -27,6 +27,7 @@ const FIRST_SLOT_MB = Number(process.env.GATE_FIRST_SLOT_MB || 2500);
 const SECOND_SLOT_MB = Number(process.env.GATE_SECOND_SLOT_MB || 6000);
 const QUICK_SLOT_MB = Number(process.env.GATE_QUICK_SLOT_MB || 4000);
 const SWAP_OUT_LIMIT_KBS = 1000;
+const SWAP_SAMPLES = 5;
 const QUICK_SLOTS = Number(process.env.GATE_QUICK_SLOTS || 1);
 const TICKET = /^(\d{15,})-(\d+)\.json$/;
 const TAKES_TURNS = 2;
@@ -209,8 +210,8 @@ function availableMb() {
 
 function hostHasRoom(floorMb) {
     if (GATE_READING) return spawnSync('bash', ['-c', GATE_READING], { stdio: 'ignore' }).status === 0 && availableMb() >= floorMb;
-    const vm = spawnSync('vmstat', ['1', '2'], { encoding: 'utf8' }).stdout.trim().split('\n');
-    const swapOut = Number(vm[vm.length - 1].trim().split(/\s+/)[7]);
+    const samples = spawnSync('vmstat', ['1', String(SWAP_SAMPLES + 1)], { encoding: 'utf8' }).stdout.trim().split('\n').slice(-SWAP_SAMPLES);
+    const swapOut = samples.map((row) => Number(row.trim().split(/\s+/)[7])).sort((a, b) => a - b)[Math.floor(SWAP_SAMPLES / 2)];
     return swapOut < SWAP_OUT_LIMIT_KBS && availableMb() >= floorMb;
 }
 
