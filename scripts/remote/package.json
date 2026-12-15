@@ -1,0 +1,9 @@
+{
+  "name": "hyperagent-remote-peer",
+  "private": true,
+  "type": "module",
+  "description": "Remote peers for hyperagent over HyperDHT, using sharesies invites",
+  "dependencies": {
+    "sharesies": "github:AnEntrypoint/sharesies#v2.0.22"
+  }
+}

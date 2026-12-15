@@ -24,3 +24,4 @@ work/
 docs/fx-freddie-txiki-plan.md
 .claude/settings.local.json
 *.bak-*
+scripts/remote/node_modules/
