@@ -13,6 +13,7 @@ SERVER_PID=
 CLIENT_PID=
 WATCH_PID=
 HOLDER_PID=
+MCP_PID=
 SCRATCH=
 TMP=
 
@@ -24,6 +25,7 @@ stop_pid() {
 }
 cleanup() {
     stop_pid "$HOLDER_PID"
+    stop_pid "$MCP_PID"
     stop_pid "$WATCH_PID"
     stop_pid "$CLIENT_PID"
     stop_pid "$SERVER_PID"
@@ -63,7 +65,8 @@ if [ -n "${HYPERAGENT_WITNESS_DIR:-}" ]; then
     mkdir -p "$HYPERAGENT_WITNESS_DIR"
     TMP=$(mktemp -d "$HYPERAGENT_WITNESS_DIR/follow-transcript.XXXXXX")
 else
-    SCRATCH=$(mktemp -d)
+    mkdir -p "${HYPERAGENT_SCRATCH:-$ROOT/../tmp}"
+    SCRATCH=$(mktemp -d "${HYPERAGENT_SCRATCH:-$ROOT/../tmp}/follow-transcript.XXXXXX")
     TMP=$(mktemp -d "$SCRATCH/follow-transcript.XXXXXX")
 fi
 export HOME=$TMP/home
@@ -231,4 +234,53 @@ echo "ok a session whose transcript is filed under an aliased cwd is followed by
 
 stop_pid "$WATCH_PID"
 WATCH_PID=
+
+grow_transcript() {
+    python3 -I - "$TRANSCRIPT" "$1" "$2" <<'PY'
+import json, sys
+path, megabytes, giant = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
+with open(path, "a") as out:
+    filler = "x" * (1 << 20)
+    for index in range(megabytes):
+        out.write(json.dumps({"type": "user", "message": {"role": "user", "content": [
+            {"type": "tool_result", "tool_use_id": "toolu_fill%d" % index, "content": filler}]}}) + "\n")
+    if giant:
+        out.write(json.dumps({"type": "assistant", "message": {"role": "assistant", "content": [
+            {"type": "text", "text": "y" * (giant << 20)}]}}) + "\n")
+PY
+}
+text_count() {
+    jq -r --arg text "$1" 'select(.kind == "text" and .text == $text) | .kind' "$(journal_file)" | wc -l
+}
+journal_has_once() {
+    [ "$(text_count "$1")" = 1 ]
+}
+R_STALLED='{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Written while nothing followed."}]}}'
+R_LARGE='{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"Written after the transcript grew past 300 MB."}]}}'
+grow_transcript 40 0
+printf '%s\n' "$R_STALLED" >> "$TRANSCRIPT"
+sleep 2
+[ "$(text_count "Written while nothing followed.")" = 0 ] || fail "a record was journaled with no follower running"
+
+mkfifo "$TMP/mcp.in"
+"$HYPERAGENT" mcp < "$TMP/mcp.in" > "$TMP/mcp.out" 2> "$TMP/mcp.log" &
+MCP_PID=$!
+exec 7> "$TMP/mcp.in"
+wait_until 150 journal_has_once "Written while nothing followed." \
+    || fail "the MCP server did not catch up on records written while no follower ran: $(cat "$TMP/mcp.log")"
+echo "ok the MCP server follows peers with no watch running and catches up from the saved offset after a stall"
+
+grow_transcript 300 24
+printf '%s\n' "$R_LARGE" >> "$TRANSCRIPT"
+TRANSCRIPT_MB=$(( $(wc -c < "$TRANSCRIPT") >> 20 ))
+[ "$TRANSCRIPT_MB" -ge 300 ] || fail "the transcript grew to only $TRANSCRIPT_MB MB"
+wait_until 300 journal_has_once "Written after the transcript grew past 300 MB." \
+    || fail "the journal did not track a $TRANSCRIPT_MB MB transcript: $(cat "$TMP/mcp.log")"
+[ "$(jq -r 'select(.kind == "text") | .text | length' "$(journal_file)" | sort -n | tail -n 1)" = $((24 << 20)) ] \
+    || fail "a 24 MB text record split across read pieces was not journaled whole"
+echo "ok the journal tracked a $TRANSCRIPT_MB MB transcript, including a 24 MB record, with each record once"
+exec 7>&-
+stop_pid "$MCP_PID"
+MCP_PID=
+rm -f "$TRANSCRIPT"
 echo PASS

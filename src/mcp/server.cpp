@@ -28,6 +28,7 @@
 #include "mcp/workspace.hpp"
 #include "monitor/monitor.hpp"
 #include "orch/ccbridge.hpp"
+#include "orch/turn.hpp"
 
 namespace hyperagent::mcp {
 
@@ -224,6 +225,12 @@ struct Ticker {
         }
         return ask_client("elicitation/create", params);
     });
+    std::thread([]() {
+        while (true) {
+            orch::turn::follow_peers();
+            std::this_thread::sleep_for(std::chrono::seconds(1));
+        }
+    }).detach();
     std::string line;
     while (std::getline(std::cin, line)) {
         const std::string_view trimmed = core::text::strip(line);

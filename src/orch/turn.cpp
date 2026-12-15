@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <ctime>
+#include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <map>
@@ -13,6 +14,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <vector>
 
@@ -781,6 +783,9 @@ Value run_job(const Value& job, const TurnOptions& options)
         tail_value.push_back(line);
     }
     output.finish(status, acked, tail_value);
+    if (output.bound()) {
+        mark_followed(harness_name, text_of(core::json::member(&job, "cwd")), output.session());
+    }
 
     std::string response;
     for (const auto& part : final_parts) {
@@ -861,23 +866,83 @@ Value start_one(const Value& job, double settle, bool trust, double lock_wait)
 
 namespace {
 
+constexpr std::size_t follow_read_piece = 4u << 20;
+constexpr std::uintmax_t follow_read_per_tick = 64u << 20;
+
 struct PeerFollow {
     std::string transcript;
+    std::string session_id;
     std::uintmax_t offset = 0;
     std::string pending;
     bool was_locked = false;
+    std::uintmax_t saved = 0;
     std::unique_ptr<journal::Journal> writer;
 };
 
 std::map<std::string, PeerFollow> followed_peers;
+std::map<std::string, std::string> follow_failures;
+core::platform::LockHandle follower_handle = core::platform::no_lock;
+
+bool owns_follower_role()
+{
+    if (follower_handle != core::platform::no_lock) {
+        return true;
+    }
+    std::filesystem::create_directories(config::locks_dir());
+    const auto handle = core::platform::lock_open(config::locks_dir() / "follower.lock");
+    if (handle == core::platform::no_lock) {
+        return false;
+    }
+    if (!core::platform::lock_try(handle)) {
+        core::platform::lock_release(handle);
+        return false;
+    }
+    follower_handle = handle;
+    return true;
+}
 
 bool job_holds(const std::string& name)
 {
-    try {
-        SessionLock probe(name, 0.0);
+    const auto probe = core::platform::lock_open(config::locks_dir() / (name + ".lock"));
+    if (probe == core::platform::no_lock) {
         return false;
-    } catch (const Error&) {
-        return true;
+    }
+    const bool free = core::platform::lock_try(probe);
+    core::platform::lock_release(probe);
+    return !free;
+}
+
+std::filesystem::path follow_mark_file(const std::string& session_id)
+{
+    return config::orch_dir() / "follow" / (session_id + ".json");
+}
+
+std::optional<std::uintmax_t> saved_follow_offset(const std::string& session_id, const std::string& transcript)
+{
+    const auto bytes = core::files::read_bytes(follow_mark_file(session_id));
+    const auto parsed = bytes ? core::json::parse(*bytes) : std::nullopt;
+    if (!parsed || !parsed->is_object() || text_of(core::json::member(&*parsed, "transcript")) != transcript) {
+        return std::nullopt;
+    }
+    const Value* offset = core::json::member(&*parsed, "offset");
+    if (offset == nullptr || !offset->is_number_unsigned()) {
+        return std::nullopt;
+    }
+    return offset->get<std::uintmax_t>();
+}
+
+void save_follow_offset(const std::string& session_id, const std::string& transcript, std::uintmax_t offset)
+{
+    const auto target = follow_mark_file(session_id);
+    const auto staged = std::filesystem::path(target.string() + ".tmp-" + std::to_string(core::platform::current_process()));
+    Value record = Value::object();
+    record["transcript"] = transcript;
+    record["offset"] = offset;
+    core::files::write_bytes(staged, core::json::dumps(record));
+    std::error_code failed;
+    std::filesystem::rename(staged, target, failed);
+    if (failed) {
+        std::filesystem::remove(staged, failed);
     }
 }
 
@@ -893,6 +958,15 @@ std::string transcript_of(const std::string& harness_name, const std::string& cw
         return found ? text_of(core::json::member(&*found, "path")) : std::string();
     } catch (const std::exception&) {
         return "";
+    }
+}
+
+void persist(PeerFollow& follow)
+{
+    const std::uintmax_t consumed = follow.offset - follow.pending.size();
+    if (consumed != follow.saved) {
+        save_follow_offset(follow.session_id, follow.transcript, consumed);
+        follow.saved = consumed;
     }
 }
 
@@ -940,7 +1014,7 @@ void map_record(journal::Journal& writer, const Value& record)
     }
 }
 
-void map_line(journal::Journal& writer, const std::string& line)
+void map_line(journal::Journal& writer, std::string_view line)
 {
     const auto record = core::json::parse(line);
     if (record && record->is_object()) {
@@ -958,19 +1032,33 @@ void read_new_records(PeerFollow& follow, std::uintmax_t size)
         return;
     }
     std::ifstream stream(follow.transcript, std::ios::binary);
-    stream.seekg(static_cast<std::streamoff>(follow.offset));
-    std::string chunk(size - follow.offset, '\0');
-    stream.read(chunk.data(), static_cast<std::streamsize>(chunk.size()));
-    chunk.resize(static_cast<std::size_t>(stream.gcount()));
-    follow.offset += chunk.size();
-
-    const std::string buffer = follow.pending + chunk;
-    std::size_t start = 0;
-    for (std::size_t end = buffer.find('\n'); end != std::string::npos; end = buffer.find('\n', start)) {
-        map_line(*follow.writer, buffer.substr(start, end - start));
-        start = end + 1;
+    if (!stream) {
+        return;
     }
-    follow.pending = buffer.substr(start);
+    stream.seekg(static_cast<std::streamoff>(follow.offset));
+    const std::uintmax_t limit = std::min(size, follow.offset + follow_read_per_tick);
+    std::string piece;
+    while (follow.offset < limit) {
+        piece.resize(static_cast<std::size_t>(std::min<std::uintmax_t>(limit - follow.offset, follow_read_piece)));
+        stream.read(piece.data(), static_cast<std::streamsize>(piece.size()));
+        const auto got = static_cast<std::size_t>(stream.gcount());
+        if (got == 0) {
+            break;
+        }
+        follow.offset += got;
+        std::string_view fresh(piece.data(), got);
+        for (std::size_t end = fresh.find('\n'); end != std::string_view::npos; end = fresh.find('\n')) {
+            if (follow.pending.empty()) {
+                map_line(*follow.writer, fresh.substr(0, end));
+            } else {
+                follow.pending.append(fresh.substr(0, end));
+                map_line(*follow.writer, follow.pending);
+                follow.pending.clear();
+            }
+            fresh.remove_prefix(end + 1);
+        }
+        follow.pending.append(fresh);
+    }
     follow.writer->flush();
 }
 
@@ -1004,7 +1092,9 @@ bool follow_one(const std::string& name, const Value& info)
 
     PeerFollow& follow = followed_peers[name];
     if (follow.transcript != transcript) {
-        follow = PeerFollow{transcript, file->size, "", false,
+        const auto saved = saved_follow_offset(session_id, transcript);
+        const std::uintmax_t start = saved && *saved <= file->size ? *saved : file->size;
+        follow = PeerFollow{transcript, session_id, start, "", false, saved ? *saved : 0,
                             std::make_unique<journal::Journal>(name, cwd, harness_name, session_id)};
     }
     if (job_holds(name)) {
@@ -1016,24 +1106,58 @@ bool follow_one(const std::string& name, const Value& info)
     } else {
         read_new_records(follow, file->size);
     }
+    persist(follow);
     return true;
 }
 
 }
 
-void follow_peers()
+void mark_followed(const std::string& harness_name, const std::string& cwd, const std::string& session_id)
 {
     try {
-        const Value peers = ccbridge::fetch_sessions();
-        std::set<std::string> tracked;
-        for (const auto& [name, info] : peers.items()) {
+        if (!harness::is_claude_family(harness_name) || session_id.empty()) {
+            return;
+        }
+        const std::string transcript = transcript_of(harness_name, cwd, session_id);
+        const auto file = transcript.empty() ? std::nullopt : core::files::stat(transcript);
+        if (!file) {
+            return;
+        }
+        const auto saved = saved_follow_offset(session_id, transcript);
+        if (!saved || *saved < file->size) {
+            save_follow_offset(session_id, transcript, file->size);
+        }
+    } catch (const std::exception&) {
+    }
+}
+
+void follow_peers()
+{
+    Value peers;
+    try {
+        if (!owns_follower_role()) {
+            return;
+        }
+        peers = ccbridge::fetch_sessions();
+    } catch (const std::exception&) {
+        return;
+    }
+    std::set<std::string> tracked;
+    for (const auto& [name, info] : peers.items()) {
+        try {
             if (follow_one(name, info)) {
                 tracked.insert(name);
             }
+            follow_failures.erase(name);
+        } catch (const std::exception& failure) {
+            tracked.insert(name);
+            if (follow_failures[name] != failure.what()) {
+                follow_failures[name] = failure.what();
+                std::cerr << "hyperagent: following " << name << " failed: " << failure.what() << "\n";
+            }
         }
-        std::erase_if(followed_peers, [&tracked](const auto& entry) { return !tracked.contains(entry.first); });
-    } catch (const std::exception&) {
     }
+    std::erase_if(followed_peers, [&tracked](const auto& entry) { return !tracked.contains(entry.first); });
 }
 
 }
