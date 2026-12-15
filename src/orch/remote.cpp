@@ -269,7 +269,8 @@ void ensure_dependencies()
 std::vector<std::string> names()
 {
     std::vector<std::string> found;
-    for (const auto& [name, entry] : read_registry().items()) {
+    const Value registry = read_registry();
+    for (const auto& [name, entry] : registry.items()) {
         if (config::valid_name(name) && entry.is_object()) {
             found.push_back(name);
         }

@@ -142,6 +142,11 @@ add_test(NAME fresh_session
         bash ${CMAKE_CURRENT_SOURCE_DIR}/tests/fresh_session.sh)
 set_tests_properties(fresh_session PROPERTIES TIMEOUT 180)
 
+add_test(NAME remote_peer
+    COMMAND ${CMAKE_COMMAND} -E env HYPERAGENT_BUILD=${CMAKE_BINARY_DIR}
+        bash ${CMAKE_CURRENT_SOURCE_DIR}/tests/remote_peer.sh)
+set_tests_properties(remote_peer PROPERTIES TIMEOUT 300 SKIP_RETURN_CODE 77)
+
 find_program(NODE_EXECUTABLE node)
 if(NODE_EXECUTABLE)
 add_test(NAME mcp_native

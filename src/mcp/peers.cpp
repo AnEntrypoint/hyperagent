@@ -630,7 +630,7 @@ std::string rstrip_pane_line(std::string line)
 Value compact_peer(const Value& info, long long pane_lines)
 {
     static const std::vector<std::string> fields{"alive", "busy", "harness", "model", "cwd", "clients", "launch_args",
-                                                 "output_path", "output_session"};
+                                                 "output_path", "output_session", "remote", "state", "error"};
     Value row = Value::object();
     for (const auto& key : fields) {
         if (const Value* value = core::json::member(&info, key)) {
@@ -698,6 +698,9 @@ std::string stop_peer(const Value& args)
     }
     if (state == "no_hub") {
         return "no hub " + name;
+    }
+    if (state == "unreachable") {
+        return "remote peer " + name + " unreachable: " + core::json::py_str(core::json::member(&status, "error"));
     }
     throw ToolFailure("RuntimeError", "stop " + name + " failed: HTTP "
                                           + core::json::py_str(core::json::member(&status, "http_status")));
