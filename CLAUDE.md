@@ -27,6 +27,10 @@ and `notifications/progress` for tool calls that pass a progress token.
 `build/hyperagent watch` prints one line the moment a peer finishes, with its whole last response
 and a ready `instruct` call. Run it locally beside the orchestrator.
 
+A peer on another machine is hosted there with `build/hyperagent host-peer <project>`, which
+prints an input invite (a credential), and registered here with `build/hyperagent remote add <name> -`
+(invite on stdin). It is then driven by name through the same tools as a local peer.
+
 Never start a peer that has no work. The full dispatch loop is `/orchestrate`.
 Open this project with `build/hyperagent open` so MCP tool calls get a long timeout.
 The equivalent CLI is `build/hyperagent orch`.
