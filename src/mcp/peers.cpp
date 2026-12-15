@@ -487,6 +487,10 @@ ResumeOutcome resume(const Value& args, bool as_task)
     if (matches_live) {
         job.erase("resume");
     }
+    if (!matches_live && target_session.empty()) {
+        job.erase("resume");
+        job["continue"] = true;
+    }
 
     const double timeout = number_arg(args, "timeout_s", orch::config::default_timeout);
     const double idle = number_arg(args, "idle_exit_s", orch::config::default_idle_exit);

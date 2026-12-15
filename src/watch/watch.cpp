@@ -9,6 +9,7 @@
 #include "core/clock.hpp"
 #include "core/http.hpp"
 #include "core/json.hpp"
+#include "orch/ccbridge.hpp"
 #include "orch/config.hpp"
 #include "orch/turn.hpp"
 
@@ -22,6 +23,9 @@ CcbridgeSource::CcbridgeSource(std::string host, std::string port)
 
 monitor::Value CcbridgeSource::sessions()
 {
+    if (host_ == orch::config::host() && port_ == orch::config::port()) {
+        return orch::ccbridge::fetch_sessions();
+    }
     const auto response = core::http::get(host_, port_, "/sessions", std::chrono::seconds(10));
     if (response.status >= 400) {
         throw std::runtime_error("GET /sessions answered " + std::to_string(response.status));

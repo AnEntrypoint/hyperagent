@@ -18,6 +18,7 @@
 #include "orch/ccbridge.hpp"
 #include "orch/config.hpp"
 #include "orch/harness.hpp"
+#include "orch/remote.hpp"
 #include "orch/state.hpp"
 
 namespace hyperagent::orch::projects {
@@ -123,6 +124,18 @@ Value discover()
         used[unique] = true;
         found.push_back(project_record(unique, core::paths::resolve(path).string(), std::string(config::default_harness)));
     }
+    for (const auto& name : remote::names()) {
+        Value kept = Value::array();
+        for (auto& item : found) {
+            if (text_of(core::json::member(&item, "name")) != name) {
+                kept.push_back(std::move(item));
+            }
+        }
+        found = std::move(kept);
+        Value record = project_record(name, remote::stand_in(name).string(), remote::harness_of(name));
+        record["remote"] = true;
+        found.push_back(record);
+    }
     return found;
 }
 
@@ -200,6 +213,15 @@ Value resume_target(const ProjectSelector& selector, const std::optional<std::st
     const std::string name = text_of(core::json::member(&target, "name"));
     const std::string harness_name = text_of(core::json::member(&target, "harness"));
     const std::string cwd = text_of(core::json::member(&target, "cwd"));
+    if (remote::is_remote(name)) {
+        Value chosen = Value::object();
+        chosen["session_id"] = session_id ? config::check_session_id(*session_id) : std::string();
+        chosen["path"] = "";
+        chosen["selector"] = "remote";
+        target["remote"] = true;
+        target["session"] = chosen;
+        return target;
+    }
     const Value found = harness::sessions(harness_name, cwd);
 
     if (session_id) {

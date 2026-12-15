@@ -25,6 +25,7 @@
 #include "core/text.hpp"
 #include "journal/journal.hpp"
 #include "orch/ccbridge.hpp"
+#include "orch/remote.hpp"
 #include "orch/config.hpp"
 #include "orch/harness.hpp"
 #include "orch/lock.hpp"
@@ -255,8 +256,9 @@ std::optional<std::string> resolve_output_session(const Value& job, double since
         return resume;
     }
     try {
-        const Value live = ccbridge::fetch_sessions();
-        const Value* info = core::json::member(&live, text_of(core::json::member(&job, "name")));
+        const std::string name = text_of(core::json::member(&job, "name"));
+        const Value live = ccbridge::fetch_sessions_for(name);
+        const Value* info = core::json::member(&live, name);
         bool found = false;
         const Value* launch_args = core::json::member(info, "launch_args");
         const std::string session = session_from_launch_args(
@@ -281,7 +283,7 @@ std::optional<std::string> resolve_output_session(const Value& job, double since
 bool hub_stopped(const std::string& name)
 {
     try {
-        const Value sessions = ccbridge::fetch_sessions();
+        const Value sessions = ccbridge::fetch_sessions_for(name);
         const Value* info = ccbridge::hub_info(sessions, name);
         return info == nullptr || !core::json::truthy(core::json::member(info, "alive"));
     } catch (const std::exception&) {
@@ -508,7 +510,7 @@ bool live_hub_resumes(const std::string& name, const Value& job)
         return false;
     }
     try {
-        const Value live = ccbridge::fetch_sessions();
+        const Value live = ccbridge::fetch_sessions_for(name);
         const Value* info = ccbridge::hub_info(live, name);
         const Value* launch_args = core::json::member(info, "launch_args");
         if (info == nullptr || !core::json::truthy(core::json::member(info, "alive")) || launch_args == nullptr
@@ -533,10 +535,11 @@ std::unique_ptr<websocket::Client> connect_peer(const std::string& name, const s
         ccbridge::retire_hub(name);
     }
     const bool existing = ccbridge::hub_exists(name);
-    if (options.trust && !existing) {
+    if (options.trust && !existing && !remote::is_remote(name)) {
         trust::accept_folder(harness_name, text_of(core::json::member(&launch, "cwd")));
     }
-    auto peer = std::make_unique<websocket::Client>(config::host(), config::port(), target_of(launch));
+    const remote::Endpoint bridge = remote::endpoint(name);
+    auto peer = std::make_unique<websocket::Client>(bridge.host, bridge.port, target_of(launch));
     if (!existing && !input_settled(harness_name, name, options)
         && has_marker(ccbridge::capture(name), config::trust_text)) {
         std::cerr << "[orch] " << name << ": folder-trust dialog is open; a person must confirm it in the pane\n";
@@ -837,7 +840,7 @@ Value start_one(const Value& job, double settle, bool trust, double lock_wait)
         }
         bool existing = ccbridge::hub_exists(name);
         if (existing && !resuming) {
-            const Value live = ccbridge::fetch_sessions();
+            const Value live = ccbridge::fetch_sessions_for(name);
             const Value* info = core::json::member(&live, name);
             const Value* launch_args = core::json::member(info, "launch_args");
             if (launch_args != nullptr && resumes_saved_session(*launch_args)) {
@@ -846,10 +849,11 @@ Value start_one(const Value& job, double settle, bool trust, double lock_wait)
                 restarted = true;
             }
         }
-        if (trust && !existing) {
+        if (trust && !existing && !remote::is_remote(name)) {
             trust::accept_folder(text_of(core::json::member(&job, "harness")), text_of(core::json::member(&job, "cwd")));
         }
-        websocket::Client peer(config::host(), config::port(), target_of(job));
+        const remote::Endpoint bridge = remote::endpoint(name);
+        websocket::Client peer(bridge.host, bridge.port, target_of(job));
         if (trust && !existing) {
             trusted = !trust_dialog_open(name, 4.0);
         }
@@ -1138,7 +1142,7 @@ void follow_peers()
         if (!owns_follower_role()) {
             return;
         }
-        peers = ccbridge::fetch_sessions();
+        peers = ccbridge::fetch_local_sessions();
     } catch (const std::exception&) {
         return;
     }

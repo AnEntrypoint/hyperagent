@@ -33,6 +33,7 @@
 #include "core/text.hpp"
 #include "orch/config.hpp"
 #include "orch/orch.hpp"
+#include "orch/remote.hpp"
 
 namespace hyperagent::orch::ccbridge {
 
@@ -233,7 +234,7 @@ void choose_server_port()
 
 }
 
-Value fetch_sessions()
+Value fetch_local_sessions()
 {
     const auto response = core::http::get(config::host(), config::port(), "/sessions", std::chrono::seconds(10));
     if (response.status >= 400 || core::http::header(response, "server") != "ccbridge") {
@@ -244,6 +245,37 @@ Value fetch_sessions()
         throw Error("GET /sessions returned invalid JSON");
     }
     return *parsed;
+}
+
+Value fetch_sessions()
+{
+    Value sessions = fetch_local_sessions();
+    for (const auto& name : remote::names()) {
+        try {
+            Value entry = remote::session_of(name);
+            if (entry.is_object()) {
+                sessions[name] = entry;
+            } else {
+                sessions.erase(name);
+            }
+        } catch (const std::exception&) {
+            sessions.erase(name);
+        }
+    }
+    return sessions;
+}
+
+Value fetch_sessions_for(const std::string& name)
+{
+    if (!remote::is_remote(name)) {
+        return fetch_local_sessions();
+    }
+    Value sessions = Value::object();
+    Value entry = remote::session_of(name);
+    if (entry.is_object()) {
+        sessions[name] = entry;
+    }
+    return sessions;
 }
 
 bool server_alive(int timeout_seconds)
@@ -263,13 +295,20 @@ bool server_alive(int timeout_seconds)
 
 std::uint16_t delete_session(const std::string& name)
 {
-    return core::http::request("DELETE", config::host(), config::port(), "/sessions/" + name,
-                               std::chrono::seconds(30))
+    const remote::Endpoint target = remote::endpoint(name);
+    return core::http::request("DELETE", target.host, target.port, "/sessions/" + name, std::chrono::seconds(30))
         .status;
 }
 
 bool retire_hub(const std::string& name)
 {
+    if (remote::is_remote(name)) {
+        try {
+            return delete_session(name) == 200;
+        } catch (const std::exception&) {
+            return false;
+        }
+    }
     if (!server_alive()) {
         return false;
     }
@@ -284,7 +323,7 @@ const Value* hub_info(const Value& sessions, const std::string& name)
 bool hub_exists(const std::string& name)
 {
     try {
-        const Value sessions = fetch_sessions();
+        const Value sessions = fetch_sessions_for(name);
         const Value* info = hub_info(sessions, name);
         return info != nullptr && core::json::truthy(core::json::member(info, "alive"));
     } catch (const std::exception&) {
@@ -310,7 +349,7 @@ std::vector<std::string> pane_tail(const std::string& pane, std::size_t count)
 std::string capture(const std::string& name)
 {
     try {
-        const Value sessions = fetch_sessions();
+        const Value sessions = fetch_sessions_for(name);
         const Value* info = hub_info(sessions, name);
         const Value* tail = core::json::member(info, "pane_tail");
         if (tail == nullptr || !tail->is_array()) {

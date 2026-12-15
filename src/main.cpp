@@ -2,6 +2,7 @@
 
 #include "cli/ccbridge.hpp"
 #include "cli/open.hpp"
+#include "cli/remote.hpp"
 #include "cli/setup.hpp"
 #include "cli/update.hpp"
 #include "gui/command.hpp"
@@ -22,6 +23,7 @@ int main(int argc, char** argv)
     hyperagent::watch::add_command(app);
     hyperagent::cli::ccbridge::add_command(app);
     hyperagent::cli::open::add_command(app);
+    hyperagent::cli::remote::add_command(app);
     hyperagent::cli::setup::add_command(app);
     hyperagent::cli::update::add_command(app);
 

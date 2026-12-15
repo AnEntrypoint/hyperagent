@@ -11,6 +11,8 @@ namespace hyperagent::orch::ccbridge {
 using Value = core::json::Value;
 
 Value fetch_sessions();
+Value fetch_local_sessions();
+Value fetch_sessions_for(const std::string& name);
 bool server_alive(int timeout_seconds = 1);
 std::uint16_t delete_session(const std::string& name);
 bool retire_hub(const std::string& name);

@@ -20,6 +20,7 @@
 #include "orch/config.hpp"
 #include "orch/harness.hpp"
 #include "orch/projects.hpp"
+#include "orch/remote.hpp"
 #include "orch/state.hpp"
 #include "orch/turn.hpp"
 
@@ -151,7 +152,26 @@ Value server_up()
 Value peer_status()
 {
     ensure_server();
-    return ccbridge::fetch_sessions();
+    Value sessions = ccbridge::fetch_sessions();
+    for (const auto& name : remote::names()) {
+        if (sessions.contains(name)) {
+            continue;
+        }
+        Value row = Value::object();
+        row["alive"] = false;
+        row["remote"] = true;
+        row["cwd"] = remote::stand_in(name).string();
+        row["harness"] = remote::harness_of(name);
+        try {
+            remote::session_of(name);
+            row["state"] = "no_hub";
+        } catch (const std::exception& failure) {
+            row["state"] = "unreachable";
+            row["error"] = failure.what();
+        }
+        sessions[name] = row;
+    }
+    return sessions;
 }
 
 Value server_down()
@@ -170,6 +190,7 @@ Value server_down()
     }
     const auto pid_text = std::string(core::text::strip(core::files::read_bytes(pid_file).value_or("0")));
     ccbridge::stop_server_process();
+    remote::stop_tunnels();
     status["state"] = "stopped";
     status["pid"] = std::stol(pid_text);
     status["ended"] = sessions.size();
@@ -180,11 +201,22 @@ Value stop_peer(const std::string& name)
 {
     config::check_name(name);
     Value status = Value::object();
-    if (!ccbridge::server_alive()) {
+    const bool far = remote::is_remote(name);
+    if (!far && !ccbridge::server_alive()) {
         status["state"] = "server_down";
         return status;
     }
-    const auto code = ccbridge::delete_session(name);
+    std::uint16_t code = 0;
+    try {
+        code = ccbridge::delete_session(name);
+    } catch (const std::exception& failure) {
+        status["state"] = "unreachable";
+        status["error"] = failure.what();
+        return status;
+    }
+    if (far) {
+        status["remote"] = true;
+    }
     if (code == 200) {
         status["state"] = "stopped";
     } else if (code == 404) {
@@ -410,7 +442,7 @@ Value resume_peer(const ResumeRequest& request, const TurnOptions& options)
     if (selector == "name" || selector == "path") {
         job["record_latest"] = true;
     }
-    if (request.continue_last) {
+    if (request.continue_last || (source_id.empty() && !peer_present(name))) {
         job.erase("resume");
         job["continue"] = true;
     }
