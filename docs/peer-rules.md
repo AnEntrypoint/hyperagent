@@ -193,3 +193,5 @@ host (decision D21), after which the launchers are restored from their `.bak-noc
 A turn ends on a result. A witness started as a harness background task dies with the turn or reports to nobody; run it in the foreground when it is short, or as a gate ticket when it is heavy, and end the turn with its outcome.
 
 A background helper (a heartbeat, a server, a watcher) is bounded by its own `timeout` or a trap, never only by a later `kill` in the same shell; a killed shell leaves the helper running forever. After each probe, check that no helper it started is still alive.
+
+A detached watch chain () is started with : parking a peer ends the processes left in its session, and a chain that is not in its own session dies with it, so its window never runs.
