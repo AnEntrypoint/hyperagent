@@ -50,7 +50,7 @@ export ORCH_JOURNAL=$ORCH_HOME/projects
 export HYPERAGENT_JOURNAL=$ORCH_HOME/projects
 unset ORCH_CLAUDE_MODEL HYPERAGENT_ROOT HYPERAGENT_PEERS_ROOTS HYPERAGENT_SCRATCH CLAUDE_CONFIG_DIR
 mkdir -p "$HOME" "$ORCH_HOME" "$ORCH_PARENT" "$TMP/flags"
-for project in alpha beta gamma delta; do
+for project in alpha beta gamma delta epsilon; do
     mkdir -p "$ORCH_PARENT/$project"
     : > "$ORCH_PARENT/$project/AGENTS.md"
 done
@@ -161,4 +161,20 @@ prompt delta "third delta" --session "$SESSION"
 expect_turn "alive resumed session" "third delta"
 [ "$(launch_count delta)" = "$BEFORE" ] || fail "an alive idle session of the same id was relaunched"
 echo "ok an alive idle session of the same id took the prompt without a relaunch"
+
+prompt epsilon "first epsilon"
+expect_turn "first epsilon turn" "first epsilon"
+SESSION=$(field output_session)
+[ -n "$SESSION" ] || fail "the first epsilon turn reported no session"
+"$HYPERAGENT" orch stop epsilon > "$TMP/stop.out" 2>&1 || fail "orch stop epsilon failed: $(cat "$TMP/stop.out")"
+grep -q "stopped epsilon" "$TMP/stop.out" || fail "orch stop did not stop epsilon: $(cat "$TMP/stop.out")"
+printf '%s' "${DELIVERY_RESUME_LOAD_MS:-130000}" > "$TMP/flags/slow"
+BEFORE=$(launch_count epsilon)
+prompt epsilon "second epsilon" --session "$SESSION" --resume
+expect_turn "stopped peer resumed with a slow load" "second epsilon"
+[ "$(field delivery)" = sent ] || fail "the stopped peer needed more than one send: $RESULT"
+[ "$(launch_count epsilon)" = $((BEFORE + 1)) ] || fail "the stopped peer was launched $(( $(launch_count epsilon) - BEFORE )) times, expected one resume and no relaunch"
+YOU=$(jq -r 'select(.kind == "you") | .text' "$(journal_of epsilon "$SESSION")" | grep -c "second epsilon" || true)
+[ "$YOU" = 1 ] || fail "the stopped peer's prompt reached the transcript $YOU times"
+echo "ok a stopped peer prompted with --resume loaded for longer than the bridge's 60 s idle window and took the prompt on the first send"
 echo PASS

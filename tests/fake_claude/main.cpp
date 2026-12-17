@@ -12,6 +12,7 @@
 #include <ctime>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <optional>
 #include <random>
 #include <string>
@@ -365,6 +366,20 @@ bool take_flag_file(const char* name)
     return fs::remove(value, ec);
 }
 
+long long take_load_flag(const char* name, long long fallback_ms)
+{
+    const char* value = std::getenv(name);
+    if (value == nullptr || *value == '\0') return 0;
+    std::ifstream in(value, std::ios::binary);
+    if (!in) return 0;
+    std::string written((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    in.close();
+    std::error_code ec;
+    if (!fs::remove(value, ec)) return 0;
+    const long long requested = std::atoll(written.c_str());
+    return requested > 0 ? requested : fallback_ms;
+}
+
 fs::path claude_config_path(const char* home)
 {
     const char* config_dir = std::getenv("CLAUDE_CONFIG_DIR");
@@ -490,7 +505,7 @@ int main(int argc, char** argv)
         if (have_terminal) ::tcsetattr(STDIN_FILENO, TCSANOW, &saved);
         return 1;
     }
-    const long long load_ms = take_flag_file("FAKE_CLAUDE_SLOW_LOAD_ONCE") ? env_ms("FAKE_CLAUDE_LOAD_MS") : 0;
+    const long long load_ms = take_load_flag("FAKE_CLAUDE_SLOW_LOAD_ONCE", env_ms("FAKE_CLAUDE_LOAD_MS"));
     if (load_ms > 0) {
         draw_loading();
         const auto loaded_at = std::chrono::steady_clock::now() + std::chrono::milliseconds(load_ms);

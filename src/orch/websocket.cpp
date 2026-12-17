@@ -121,6 +121,11 @@ Event Client::next(std::chrono::milliseconds wait)
     }
 }
 
+bool Client::closed() const
+{
+    return impl_->closed;
+}
+
 void Client::close()
 {
     if (impl_->closed) {

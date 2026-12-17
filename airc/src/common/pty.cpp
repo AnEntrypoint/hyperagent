@@ -25,7 +25,9 @@
 #if defined(__APPLE__)
 #include <util.h>
 #elif defined(__linux__)
+#include <linux/close_range.h>
 #include <pty.h>
+#include <sys/syscall.h>
 #else
 #include <libutil.h>
 #endif
@@ -252,6 +254,21 @@ private:
 
 namespace {
 
+void keep_only_standard_streams_across_exec() {
+#if defined(__linux__) && defined(SYS_close_range) && defined(CLOSE_RANGE_CLOEXEC)
+    if (syscall(SYS_close_range, 3U, ~0U, CLOSE_RANGE_CLOEXEC) == 0) {
+        return;
+    }
+#endif
+    long limit = sysconf(_SC_OPEN_MAX);
+    if (limit < 0 || limit > 65536) {
+        limit = 65536;
+    }
+    for (int fd = 3; fd < limit; ++fd) {
+        fcntl(fd, F_SETFD, FD_CLOEXEC);
+    }
+}
+
 void write_errno_and_exit(int report_fd) {
     int error = errno;
     ssize_t ignored = ::write(report_fd, &error, sizeof(error));
@@ -289,6 +306,7 @@ public:
         }
         if (pid_ == 0) {
             close(report[0]);
+            keep_only_standard_streams_across_exec();
             signal(SIGPIPE, SIG_DFL);
             if (!options.cwd.empty() && chdir(options.cwd.c_str()) != 0) write_errno_and_exit(report[1]);
             if (options.env.empty()) {

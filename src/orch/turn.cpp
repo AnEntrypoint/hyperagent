@@ -481,7 +481,8 @@ bool input_idle(const std::string& harness_name, const std::string& pane)
     }
 }
 
-bool input_settled(const std::string& harness_name, const std::string& name, const TurnOptions& options)
+bool input_settled(const std::string& harness_name, const std::string& name, const TurnOptions& options,
+                   websocket::Client& peer)
 {
     const double begun = epoch_now();
     std::string seen;
@@ -498,7 +499,10 @@ bool input_settled(const std::string& harness_name, const std::string& name, con
         } else if (input_idle(harness_name, pane) && epoch_now() - changed >= config::pane_settle) {
             return true;
         }
-        std::this_thread::sleep_for(std::chrono::duration<double>(config::pane_probe_interval));
+        const auto wait = std::chrono::milliseconds(static_cast<long>(config::pane_probe_interval * 1000.0));
+        if (peer.next(wait).kind == websocket::EventKind::closed) {
+            return false;
+        }
     }
     return false;
 }
@@ -540,9 +544,12 @@ std::unique_ptr<websocket::Client> connect_peer(const std::string& name, const s
     }
     const remote::Endpoint bridge = remote::endpoint(name);
     auto peer = std::make_unique<websocket::Client>(bridge.host, bridge.port, target_of(launch));
-    if (!existing && !input_settled(harness_name, name, options)
+    if (!existing && !input_settled(harness_name, name, options, *peer)
         && has_marker(ccbridge::capture(name), config::trust_text)) {
         std::cerr << "[orch] " << name << ": folder-trust dialog is open; a person must confirm it in the pane\n";
+    }
+    if (peer->closed() && ccbridge::hub_exists(name)) {
+        peer = std::make_unique<websocket::Client>(bridge.host, bridge.port, target_of(launch));
     }
     return peer;
 }
@@ -564,8 +571,8 @@ enum class DeliveryStep {
     undelivered,
 };
 
-DeliveryStep delivery_step(const std::string& harness_name, const std::string& pane, bool settled, double since_send,
-                           double since_first_send, int retries, bool can_relaunch)
+DeliveryStep delivery_step(const std::string& harness_name, const std::string& pane, bool settled, bool seen_ready,
+                           double since_send, double since_first_send, int retries, bool can_relaunch)
 {
     const DeliveryStep escalate = can_relaunch ? DeliveryStep::relaunch : DeliveryStep::undelivered;
     if (is_busy(harness_name, pane)) {
@@ -581,7 +588,7 @@ DeliveryStep delivery_step(const std::string& harness_name, const std::string& p
     } catch (const std::exception&) {
     }
     if (!settled || !ready) {
-        return since_first_send >= config::launch_ready_timeout ? escalate : DeliveryStep::wait;
+        return seen_ready && since_first_send >= config::launch_ready_timeout ? escalate : DeliveryStep::wait;
     }
     if (since_send >= config::prompt_retry_after && !queued && retries < config::prompt_retries) {
         return held.empty() ? DeliveryStep::resend : DeliveryStep::submit;
@@ -648,12 +655,15 @@ Value run_job(const Value& job, const TurnOptions& options)
         double sent = epoch_now();
         double first_sent = sent;
         int retries = 0;
+        int reconnects = 0;
+        Value launched = job;
         bool relaunched = false;
         double last = epoch_now();
         std::string pane_seen;
         double pane_changed = epoch_now();
         std::string delivery_seen;
         bool delivery_settled = false;
+        std::optional<double> ready_at;
         double next_pane_check = epoch_now() + config::poll_interval - config::cancel_check_interval;
 
         while (true) {
@@ -693,10 +703,14 @@ Value run_job(const Value& job, const TurnOptions& options)
                     const std::string print = pane_fingerprint(pane);
                     delivery_settled = print == delivery_seen;
                     delivery_seen = print;
+                    if (!ready_at && delivery_settled && input_idle(harness_name, pane)) {
+                        ready_at = now;
+                    }
+                    const double counted_from = ready_at.value_or(now);
                     const std::string session = relaunch_session(job, output.bound() ? output.session() : "");
-                    const DeliveryStep step = delivery_step(harness_name, pane, delivery_settled, now - sent,
-                                                            now - first_sent, retries,
-                                                            !relaunched && !session.empty());
+                    const DeliveryStep step = delivery_step(
+                        harness_name, pane, delivery_settled, ready_at.has_value(), now - std::max(sent, counted_from),
+                        now - std::max(first_sent, counted_from), retries, !relaunched && !session.empty());
                     if (step == DeliveryStep::submit || step == DeliveryStep::resend) {
                         peer->send_text(step == DeliveryStep::submit ? std::string(config::submit_key) : prompt);
                         delivery = step == DeliveryStep::submit ? "submitted" : "resent";
@@ -711,12 +725,14 @@ Value run_job(const Value& job, const TurnOptions& options)
                         again.erase("fork");
                         ccbridge::retire_hub(name);
                         peer = connect_peer(name, harness_name, again, options);
+                        launched = again;
                         peer->send_text(prompt);
                         delivery = "relaunched";
                         relaunched = true;
                         retries = 0;
                         sent = first_sent = last = epoch_now();
                         delivery_seen.clear();
+                        ready_at.reset();
                     } else if (step == DeliveryStep::undelivered) {
                         tail = ccbridge::pane_tail(pane);
                         status = "undelivered";
@@ -746,6 +762,13 @@ Value run_job(const Value& job, const TurnOptions& options)
                 continue;
             }
             if (event.kind == websocket::EventKind::closed) {
+                const bool turn_started = acked || !text_parts.empty() || !tool_names.empty();
+                if (!turn_started && reconnects < config::prompt_retries && ccbridge::hub_exists(name)) {
+                    ++reconnects;
+                    const remote::Endpoint bridge = remote::endpoint(name);
+                    peer = std::make_unique<websocket::Client>(bridge.host, bridge.port, target_of(launched));
+                    continue;
+                }
                 status = "died";
                 break;
             }

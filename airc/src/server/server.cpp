@@ -594,6 +594,7 @@ private:
     std::string target_;
     beast::flat_buffer buffer_;
     std::deque<std::string> outbox_;
+    std::deque<std::string> unbound_input_;
     std::shared_ptr<Hub> hub_;
     std::optional<websocket::close_code> close_after_drain_;
     bool writing_ = false;
@@ -986,6 +987,7 @@ void WsConnection::accept(Request request) {
             self->release();
             return;
         }
+        self->read_next();
         self->server_.open_websocket(self, self->target_);
     });
 }
@@ -1017,7 +1019,10 @@ void WsConnection::abort() {
 
 void WsConnection::bind(std::shared_ptr<Hub> hub) {
     hub_ = std::move(hub);
-    read_next();
+    while (!unbound_input_.empty()) {
+        hub_->submit(std::move(unbound_input_.front()));
+        unbound_input_.pop_front();
+    }
 }
 
 void WsConnection::shutdown() {
@@ -1055,8 +1060,12 @@ void WsConnection::read_next() {
         }
         if (self->ws_.got_text()) {
             std::string text = beast::buffers_to_string(self->buffer_.data());
-            if (self->hub_ && (text == submit_frame || !is_blank(text))) {
-                self->hub_->submit(std::move(text));
+            if (text == submit_frame || !is_blank(text)) {
+                if (self->hub_) {
+                    self->hub_->submit(std::move(text));
+                } else {
+                    self->unbound_input_.push_back(std::move(text));
+                }
             }
         }
         self->buffer_.consume(self->buffer_.size());

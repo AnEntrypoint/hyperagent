@@ -28,6 +28,7 @@ public:
     void send_text(const std::string& text);
     Event next(std::chrono::milliseconds wait);
     void close();
+    bool closed() const;
 
 private:
     struct Impl;
