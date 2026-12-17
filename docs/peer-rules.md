@@ -197,3 +197,4 @@ A background helper (a heartbeat, a server, a watcher) is bounded by its own `ti
 A detached watch chain (`gh run watch ... && <gate ticket>`) is started with `setsid nohup ... </dev/null &`: parking a peer ends the processes left in its session, and a chain that is not in its own session dies with it, so its window never runs.
 
 Timed benchmarks, heavy runs and heavy builds run on Kaggle through the kaggle CLI, not on this host, which is deliberately noisy. The local gate keeps the correctness, image and draw witnesses that need its GPUs.
+A change too large for one turn is split, and its first part lands in that turn; a turn that ends with the top item unstarted because it is large is a defect. A test that fails is first run on the last commit known good, so the report says regression or pre-existing.
