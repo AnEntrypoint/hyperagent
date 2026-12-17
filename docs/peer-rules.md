@@ -194,4 +194,4 @@ A turn ends on a result. A witness started as a harness background task dies wit
 
 A background helper (a heartbeat, a server, a watcher) is bounded by its own `timeout` or a trap, never only by a later `kill` in the same shell; a killed shell leaves the helper running forever. After each probe, check that no helper it started is still alive.
 
-A detached watch chain () is started with : parking a peer ends the processes left in its session, and a chain that is not in its own session dies with it, so its window never runs.
+A detached watch chain (`gh run watch ... && <gate ticket>`) is started with `setsid nohup ... </dev/null &`: parking a peer ends the processes left in its session, and a chain that is not in its own session dies with it, so its window never runs.
