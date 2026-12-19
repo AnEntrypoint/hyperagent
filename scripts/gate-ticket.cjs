@@ -27,6 +27,7 @@ const FIRST_SLOT_MB = Number(process.env.GATE_FIRST_SLOT_MB || 2500);
 const SECOND_SLOT_MB = Number(process.env.GATE_SECOND_SLOT_MB || 6000);
 const QUICK_SLOT_MB = Number(process.env.GATE_QUICK_SLOT_MB || 4000);
 const SWAP_OUT_LIMIT_KBS = 1000;
+const LONE_WINDOW_FLOOR_MB = Number(process.env.GATE_LONE_WINDOW_FLOOR_MB || 512);
 const SWAP_SAMPLES = 5;
 const QUICK_SLOTS = Number(process.env.GATE_QUICK_SLOTS || 1);
 const TICKET = /^(\d{15,})-(\d+)\.json$/;
@@ -248,7 +249,7 @@ function myTurn(name) {
         if (headStarving || headNeedsDrain || hostHasRoom(secondSlotNeedMb(next) + headroomMb(running))) return false;
         return hostHasRoom(secondSlotNeedMb(mine) + headroomMb(running));
     }
-    if (running.length === 0) return hostHasRoom(firstSlotNeedMb(next));
+    if (running.length === 0) return hostHasRoom(Math.min(firstSlotNeedMb(next), LONE_WINDOW_FLOOR_MB));
     return !next.exclusive && !running.some((ticket) => ticket.exclusive) && hostHasRoom(secondSlotNeedMb(next) + headroomMb(running));
 }
 
