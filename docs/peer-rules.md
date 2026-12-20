@@ -200,3 +200,5 @@ Timed benchmarks, heavy runs and heavy builds run on Kaggle through the kaggle C
 A change too large for one turn is split, and its first part lands in that turn; a turn that ends with the top item unstarted because it is large is a defect. A test that fails is first run on the last commit known good, so the report says regression or pre-existing.
 
 A comparison on a shared host never waits for the host to go quiet. It alternates its arms with a control in the same window, many short rounds, and reports each arm relative to the control; anything that must be absolute runs on a quiet remote machine.
+
+A turn never waits on a remote run it launched. It works the rest of its list while the run goes, checks the run once at the end of the turn, and leaves an unfinished run to the next turn.
