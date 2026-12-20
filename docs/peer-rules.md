@@ -198,3 +198,5 @@ A detached watch chain (`gh run watch ... && <gate ticket>`) is started with `se
 
 Timed benchmarks, heavy runs and heavy builds run on Kaggle through the kaggle CLI, not on this host, which is deliberately noisy. The local gate keeps the correctness, image and draw witnesses that need its GPUs.
 A change too large for one turn is split, and its first part lands in that turn; a turn that ends with the top item unstarted because it is large is a defect. A test that fails is first run on the last commit known good, so the report says regression or pre-existing.
+
+A comparison on a shared host never waits for the host to go quiet. It alternates its arms with a control in the same window, many short rounds, and reports each arm relative to the control; anything that must be absolute runs on a quiet remote machine.
