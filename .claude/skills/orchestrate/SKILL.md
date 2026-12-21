@@ -50,7 +50,7 @@ A goal that spans stages or peers is driven from one file, `specs/<name>.md` (gi
 5. When the gate is the longest wait, read the `# history` section of `hyperagent://gate`: a part over about 30 minutes, a window rerun on an unchanged tree, builds that differ only by a probe, or an exclusive window that measures no time and fits in free memory is a defect that goes to the top of that peer's list.
 6. Commit and push every change in this repository. Leave untracked files that are not yours.
 7. Reconcile the ledger (`hyperagent://decisions`, file `specs/decisions.md`, below), then reply. One line when no turn ended and nothing was sent; otherwise only what changed: each dispatch with its reason, each push, each defect, each once. A reply longer than one line ends with every open decision from the ledger, none omitted, or the words "No open decisions".
-8. Park: stop every ENDED peer whose next step waits on its own gate ticket or on nothing (`tools/call` `stop_peer`); its detached tickets keep running and `resume_project` brings it back. An idle session holds memory the gate needs.
+8. Park: stop every ENDED peer whose next step waits on its own gate ticket or on nothing (`tools/call` `stop_peer`); its detached tickets keep running and `resume_project` brings it back. An idle session holds memory the gate needs. A stop kills every process the session started, its MCP servers included, so first check that none of them holds a shared lock or runs an update or download; leave such a peer up until that work ends.
 
 The cycle is three steps: the `hyperagent://cycle` read, every send as `tools/call` requests issued together, and every delivery check as `search_output` calls issued together.
 
