@@ -53,6 +53,7 @@ Anything that waits, repeats or blocks is a defect, whatever the work.
 
 - Phase A: every change in one pass, code, docs and tests, no builds. Commit each change locally as you make it and list it in `docs/PENDING_VALIDATION.md` with its witness and its red check. A new item joins the open pass.
 - Phase B: one window on the final tree. Run every listed witness and the red checks that are due, fix what fails, and record the result. Every commit is already on origin (post-commit hook), so the window checks what is live; a red goes to the top of the list and is fixed in the next commit. Read a hosted run at most once.
+- A change starts from a freshly fetched origin main. A branch built on a stale base costs a full ship cycle when its push to main is refused.
 - Push policy: every commit is pushed to origin main at once by the post-commit hook. A push that origin rejects because it moved rebases onto origin/main and pushes again; it never forces. There is no shared-tree lock.
 - A window covers the commits it ran on. A later commit does not void it; the next window covers the later commits.
 - Commits ahead of origin are a defect: the post-commit hook did not push them. Push them at once and fix the hook.
