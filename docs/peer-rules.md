@@ -45,6 +45,7 @@ Anything that waits, repeats or blocks is a defect, whatever the work.
 - Consolidate: push every green change in the repository, including files that were left uncommitted, once the build is green.
 - Progress-oriented decisions are made and executed by the peer, with the reason recorded, not held for the owner.
 - Never request a key or credential for a witness that does not need one.
+- When one way to reach a witness is blocked (a missing credential, a closed port), use every other way the project documents to reach the same witness before the turn ends. Report only the blocked way as blocked.
 
 ## Two phases
 
