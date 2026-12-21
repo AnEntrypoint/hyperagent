@@ -46,6 +46,8 @@ Anything that waits, repeats or blocks is a defect, whatever the work.
 - Progress-oriented decisions are made and executed by the peer, with the reason recorded, not held for the owner.
 - Never request a key or credential for a witness that does not need one.
 - When one way to reach a witness is blocked (a missing credential, a closed port), use every other way the project documents to reach the same witness before the turn ends. Report only the blocked way as blocked.
+- Stop each helper process a turn starts on a shared host device (a radio, a network interface, a port) once the turn no longer needs it, and as soon as the thing it serves goes away. A supplicant scanning for a missing access point starves every other link on the same radio.
+- Pass a secret through a file or the environment, never in a command's arguments, where any process listing shows it.
 
 ## Two phases
 
