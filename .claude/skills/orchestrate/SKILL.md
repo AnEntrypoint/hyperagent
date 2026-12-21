@@ -72,6 +72,7 @@ The cycle is three steps: the `hyperagent://cycle` read, every send as `tools/ca
 
 
 - Send at a turn's end; a prompt typed at a busy peer can vanish. When a busy peer must have something now, `tools/call` `stop_peer` then `resume_project`, naming what it had running and its PID.
+- One dispatcher drives a peer. Before a send, check for another dispatcher's sends to that peer (a live `orch prompt` process this session did not start, or an instruct in its journal this session did not send). Leave that peer to that dispatcher, and drive the rest.
 - After a send, check it once with `search_output` for the prompt's phrase. After a relaunch, `peer_status` must show the saved session with `--resume`; a fresh session has lost the peer's context, so stop it and resume the saved one.
 - Pass the owner's chosen `model` (AGENTS.md) on every `resume_project`. Change a model only at a turn end, and never while the peer has subagents running.
 - Write a prompt as you would message a colleague you trust: a sentence or two, the goal and why it matters, and let the peer choose the steps. Name `docs/peer-rules.md` once and repeat no standing rule. A prompt that queues a window names its tree.
