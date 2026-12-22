@@ -214,3 +214,4 @@ A turn never waits on a remote run it launched. It works the rest of its list wh
 - A change known to make code faster or hitch-free (an allocation in a hot loop, a per-frame rebuild, a needless copy, a hash where an index works, a blocking call) is made on sight, without waiting for a measurement; correctness stays green through tests, and such changes are measured together afterwards.
 - All outstanding work is implemented before any test resumes; then one verification pass covers everything.
 - A better, more effective way replaces the one that exists or was suggested (code, a brief, a queue item, a tool, the process itself) without asking; the reason is recorded where the work reads it and named in the report.
+- Build trees, artifacts and large outputs live on disk under the workspace, never in /tmp or a session scratchpad under it: on a host where /tmp is memory, every byte there is RAM taken from the gate and the peers.
