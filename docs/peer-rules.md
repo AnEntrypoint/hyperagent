@@ -211,3 +211,4 @@ A turn never waits on a remote run it launched. It works the rest of its list wh
 
 - A check inside a turn runs the smallest set that shows the change, on one machine. The full sweep runs once per pushed commit, remotely, on the newest commit of a burst and only when runtime code changed; it is never repeated by hand on the same build.
 - A change known to make code faster or hitch-free (an allocation in a hot loop, a per-frame rebuild, a needless copy, a hash where an index works, a blocking call) is made on sight, without waiting for a measurement; correctness stays green through tests, and such changes are measured together afterwards.
+- All outstanding work is implemented before any test resumes; then one verification pass covers everything.
