@@ -208,3 +208,5 @@ Every benchmark runs on the remote benchmark machine, never on the shared host: 
 A turn never waits on a remote run it launched. It works the rest of its list while the run goes, checks the run once at the end of the turn, and leaves an unfinished run to the next turn.
 
 - A remote benchmark drives one measured page at a time, each GPU after the other.
+
+- A check inside a turn runs the smallest set that shows the change, on one machine. The full sweep runs once per pushed commit, remotely, on the newest commit of a burst and only when runtime code changed; it is never repeated by hand on the same build.
