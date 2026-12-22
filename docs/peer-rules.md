@@ -203,8 +203,8 @@ A detached watch chain (`gh run watch ... && <gate ticket>`) is started with `se
 Timed benchmarks, heavy runs and heavy builds run on Kaggle through the kaggle CLI, not on this host, which is deliberately noisy. The local gate keeps the correctness, image and draw witnesses that need its GPUs.
 A change too large for one turn is split, and its first part lands in that turn; a turn that ends with the top item unstarted because it is large is a defect. A test that fails is first run on the last commit known good, so the report says regression or pre-existing.
 
-A comparison on a shared host never waits for the host to go quiet. It alternates its arms with a control in the same window, many short rounds, and reports each arm relative to the control; anything that must be absolute runs on a quiet remote machine.
+Every benchmark runs on the remote benchmark machine, never on the shared host: frame times, frame counts, main-thread costs, collection counts and every A/B of them. The shared host runs only checks that read no time (images, counters, holes, overlaps) on CI-built artifacts. A remote run that waits for a machine is not a reason to measure locally; the turn works its list meanwhile.
 
 A turn never waits on a remote run it launched. It works the rest of its list while the run goes, checks the run once at the end of the turn, and leaves an unfinished run to the next turn.
 
-- A window that reads times or frame counts drives one measured page at a time. Runs on two GPUs of one machine still share its processor and memory, so they go one after the other; only checks that read no time run side by side.
+- A remote benchmark drives one measured page at a time, each GPU after the other.
