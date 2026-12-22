@@ -61,6 +61,7 @@ Anything that waits, repeats or blocks is a defect, whatever the work.
 
 ## The gate
 
+- The gate holds only work that needs this host's GPUs and reads no time (image, draw, hole and overlap checks on CI-built artifacts). Compiles, test suites and benchmarks never enter it: they run on GitHub Actions and on the remote benchmark machine.
 - A heavy window (a compile, a browser, many parallel test processes) starts through the gate, detached, with its output in a file: `GATE_TREE=$(git rev-parse --short HEAD) setsid nohup node scripts/gate-ticket.cjs run <project>-<part> -- <command> > <result file> 2>&1 < /dev/null &`. Its last line is `<PART>_DONE <exit code>`. Started any other way, it dies with its shell.
 - A compile, `cargo build`, `zig build`, `cmake --build` or browser run in the turn's own shell is a defect even when it looks short: it holds build locks other windows wait on and runs outside the memory check. Only `cargo check` of a single crate and single-file syntax checks run in the turn; everything else runs in a GitHub Actions workflow, or as a gate window with its own target directory when it needs this host.
 - A gate label starts with the project's name and a dash (`<project>-<part>`). The gate orders turns and the dispatcher counts a peer's windows by that prefix, so an unprefixed label is invisible to both.
@@ -70,7 +71,7 @@ Anything that waits, repeats or blocks is a defect, whatever the work.
 - A gate launcher derives `GATE_TREE` from the tree it runs on; a recorded tree that differs from the worktree is a defect and its result covers no final tree.
 - The gate admits a window on memory: its label's last recorded peak plus 15%, or a fixed floor for a new label, and nothing while the host swaps out, judged by the median of several seconds so one burst from a process outside the gate does not hold every window. Set `GATE_MIN_MB` only for a new label that needs more than the floor, never above what the idle host shows.
 - A new label with no recorded peak is sized by its project's largest recent window. A light step (a probe, a sample, a single short run) sets `GATE_EXPECT_MB` to its expected peak so it is not held for room a build needs; the gate learns the real peak after the first run.
-- `GATE_EXCLUSIVE=1` runs a window alone: use it for a window that peaks above the free memory and for any witness that measures time. A timing result taken under load is rerun, not interpreted. Any other exclusive window makes every project wait for nothing; a check that only passes alone has a load-dependent timeout, and that timeout is the defect to fix.
+- `GATE_EXCLUSIVE=1` runs a window alone: use it only for a window that peaks above the free memory. A witness that measures time does not run on this host at all; it runs on the remote benchmark machine. A check that only passes alone has a load-dependent timeout, and that timeout is the defect to fix.
 - `GATE_QUICK=1` lets a window of a few minutes pass the queue. A window whose last run took under five minutes also passes an exclusive ticket that is waiting for the gate to empty; once that ticket is starving, only a window expected to end before a running one does.
 - A build in a window sets its job count (`-j`) to what the free memory holds per compiler; an unbounded parallel build is admitted on one learned peak and then swaps the host.
 - A ticket that fits in free memory passes a head that does not fit beside the running window, until that head has waited thirty minutes; a head waiting for an empty gate is passed only by steps under five minutes.
@@ -200,7 +201,7 @@ A background helper (a heartbeat, a server, a watcher) is bounded by its own `ti
 
 A detached watch chain (`gh run watch ... && <gate ticket>`) is started with `setsid nohup ... </dev/null &`: parking a peer ends the processes left in its session, and a chain that is not in its own session dies with it, so its window never runs.
 
-Timed benchmarks, heavy runs and heavy builds run on Kaggle through the kaggle CLI, not on this host, which is deliberately noisy. The local gate keeps the correctness, image and draw witnesses that need its GPUs.
+Heavy builds and test suites run on GitHub Actions; timed benchmarks and heavy runs run on Kaggle through the kaggle CLI. This host is deliberately noisy and keeps only the correctness, image and draw witnesses that need its GPUs.
 A change too large for one turn is split, and its first part lands in that turn; a turn that ends with the top item unstarted because it is large is a defect. A test that fails is first run on the last commit known good, so the report says regression or pre-existing.
 
 Every benchmark runs on the remote benchmark machine, never on the shared host: frame times, frame counts, main-thread costs, collection counts and every A/B of them. The shared host runs only checks that read no time (images, counters, holes, overlaps) on CI-built artifacts. A remote run that waits for a machine is not a reason to measure locally; the turn works its list meanwhile.
