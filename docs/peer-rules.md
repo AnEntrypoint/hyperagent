@@ -206,3 +206,5 @@ A change too large for one turn is split, and its first part lands in that turn;
 A comparison on a shared host never waits for the host to go quiet. It alternates its arms with a control in the same window, many short rounds, and reports each arm relative to the control; anything that must be absolute runs on a quiet remote machine.
 
 A turn never waits on a remote run it launched. It works the rest of its list while the run goes, checks the run once at the end of the turn, and leaves an unfinished run to the next turn.
+
+- A window that reads times or frame counts drives one measured page at a time. Runs on two GPUs of one machine still share its processor and memory, so they go one after the other; only checks that read no time run side by side.
