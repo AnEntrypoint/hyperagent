@@ -201,7 +201,7 @@ A background helper (a heartbeat, a server, a watcher) is bounded by its own `ti
 
 A detached watch chain (`gh run watch ... && <gate ticket>`) is started with `setsid nohup ... </dev/null &`: parking a peer ends the processes left in its session, and a chain that is not in its own session dies with it, so its window never runs.
 
-Heavy builds and test suites run on GitHub Actions; timed benchmarks and heavy runs run on Kaggle through the kaggle CLI. This host is deliberately noisy and keeps only the correctness, image and draw witnesses that need its GPUs.
+Heavy builds and test suites run on GitHub Actions; CPU benchmarks and heavy CPU runs run on Kaggle through the kaggle CLI. GPU work, its timing included, runs on this host's GPUs, never on a software renderer. This host is deliberately noisy, so compare GPU timings only between runs taken back to back and say so with the number.
 A change too large for one turn is split, and its first part lands in that turn; a turn that ends with the top item unstarted because it is large is a defect. A test that fails is first run on the last commit known good, so the report says regression or pre-existing.
 
 Every benchmark runs on the remote benchmark machine, never on the shared host: frame times, frame counts, main-thread costs, collection counts and every A/B of them. The shared host runs only checks that read no time (images, counters, holes, overlaps) on CI-built artifacts. A remote run that waits for a machine is not a reason to measure locally; the turn works its list meanwhile.
