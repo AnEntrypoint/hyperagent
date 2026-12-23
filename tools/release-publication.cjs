@@ -48,6 +48,7 @@ function writeManifest(distDir, releaseDir, build, sha) {
         const versioned = versionedName({ name: row.target, ext: row.ext }, build);
         fs.copyFileSync(row.file, path.join(releaseDir, row.stable));
         fs.copyFileSync(row.file, path.join(releaseDir, versioned));
+        fs.writeFileSync(path.join(releaseDir, row.stable + '.sha256'), row.sha256 + '  ' + row.stable + '\n');
         sums.push(row.sha256 + '  ' + row.stable);
         sums.push(row.sha256 + '  ' + versioned);
         manifestTargets[row.target] = { asset: versioned, sha256: row.sha256, size: row.size };

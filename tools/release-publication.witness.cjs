@@ -58,6 +58,8 @@ for (const target of targets) {
     if (typeof asset !== 'string' || !covered.has(asset)) fail('missing versioned checksum for ' + target.name);
     if (!fs.existsSync(path.join(completeRelease, stableName(target)))) fail('missing stable artifact ' + target.name);
     if (!fs.existsSync(path.join(completeRelease, asset))) fail('missing versioned artifact ' + target.name);
+    const published = fs.readFileSync(path.join(completeRelease, stableName(target) + '.sha256'), 'utf8').split(/\s+/)[0];
+    if (published !== manifest.targets[target.name].sha256) fail('stale checksum file for ' + target.name);
 }
 const completePublished = run(['published-complete', path.join(completeRelease, 'manifest.json'), path.join(completeRelease, 'SHA256SUMS'), sha]);
 if (completePublished.status !== 0) fail('complete published manifest rejected');
