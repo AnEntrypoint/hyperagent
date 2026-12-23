@@ -83,6 +83,9 @@ jobs:
           ${{ matrix.osx_arch && format('-DCMAKE_OSX_ARCHITECTURES={0}', matrix.osx_arch) || '' }}
       - name: Build
         run: cmake --build build --config Release --parallel
+      - name: Delivery test
+        if: matrix.target == 'x64-linux'
+        run: ctest --test-dir build --output-on-failure -R '^delivery$'
       - name: Package
         run: |
           layout="$RUNNER_TEMP/layout/hyperagent-${{ matrix.target }}"

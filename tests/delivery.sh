@@ -45,12 +45,13 @@ export FAKE_CLAUDE_LOAD_MS=65000
 export FAKE_CLAUDE_SLOW_LOAD_ONCE=$TMP/flags/slow
 export FAKE_CLAUDE_DEAF_ONCE=$TMP/flags/deaf
 export FAKE_CLAUDE_SWALLOW_ENTER_ONCE=$TMP/flags/swallow
+export FAKE_CLAUDE_COMPACT_ONCE=$TMP/flags/compact
 export PATH=$BUILD/fake_claude/bin:$PATH
 export ORCH_JOURNAL=$ORCH_HOME/projects
 export HYPERAGENT_JOURNAL=$ORCH_HOME/projects
 unset ORCH_CLAUDE_MODEL HYPERAGENT_ROOT HYPERAGENT_PEERS_ROOTS HYPERAGENT_SCRATCH CLAUDE_CONFIG_DIR
 mkdir -p "$HOME" "$ORCH_HOME" "$ORCH_PARENT" "$TMP/flags"
-for project in alpha beta gamma delta epsilon; do
+for project in alpha beta gamma delta epsilon zeta; do
     mkdir -p "$ORCH_PARENT/$project"
     : > "$ORCH_PARENT/$project/AGENTS.md"
 done
@@ -141,6 +142,12 @@ prompt gamma "hello gamma"
 expect_turn "swallowed Enter" "hello gamma"
 [ "$(field delivery)" = submitted ] || fail "swallowed Enter was not resolved by a submit: $RESULT"
 echo "ok a prompt left in the input box was submitted with Enter, not typed twice"
+
+: > "$TMP/flags/compact"
+prompt zeta "hello zeta"
+expect_turn "prompt dropped by compaction" "hello zeta"
+[ "$(field delivery)" = resent ] || fail "a prompt dropped by compaction was not sent again: $RESULT"
+echo "ok a prompt dropped by compaction was sent again, so compaction output did not count as delivery"
 
 prompt delta "first delta"
 expect_turn "first delta turn" "first delta"

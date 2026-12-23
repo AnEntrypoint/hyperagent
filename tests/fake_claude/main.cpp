@@ -122,6 +122,16 @@ public:
     {
     }
 
+    void append_user_text(const std::string& prompt)
+    {
+        json record = base("user");
+        json message = json::object();
+        message["role"] = "user";
+        message["content"] = prompt;
+        record["message"] = message;
+        emit(record);
+    }
+
     void draw(bool busy)
     {
         std::string out = "\x1b[2J\x1b[H";
@@ -192,16 +202,6 @@ private:
         out << record.dump() << '\n';
         out.flush();
         parent_uuid_ = record["uuid"].get<std::string>();
-    }
-
-    void append_user_text(const std::string& prompt)
-    {
-        json record = base("user");
-        json message = json::object();
-        message["role"] = "user";
-        message["content"] = prompt;
-        record["message"] = message;
-        emit(record);
     }
 
     void append_tool_result(const std::string& tool_id, const std::string& output)
@@ -517,6 +517,7 @@ int main(int argc, char** argv)
     }
     const bool deaf = take_flag_file("FAKE_CLAUDE_DEAF_ONCE");
     bool swallow_enter = take_flag_file("FAKE_CLAUDE_SWALLOW_ENTER_ONCE");
+    bool compact_once = take_flag_file("FAKE_CLAUDE_COMPACT_ONCE");
 
     Session session(transcript, session_id, cwd, options.model);
     session.draw(false);
@@ -537,6 +538,11 @@ int main(int argc, char** argv)
             }
         }
         for (const auto& prompt : consume_input(inbox, session.input(), pasting)) {
+            if (compact_once) {
+                compact_once = false;
+                session.append_user_text("<local-command-caveat>compaction ran and dropped the prompt</local-command-caveat>");
+                continue;
+            }
             session.run_turn(prompt, turn_pause_ms());
         }
         session.draw(false);

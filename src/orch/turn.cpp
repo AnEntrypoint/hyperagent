@@ -1,6 +1,7 @@
 #include "orch/turn.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <chrono>
 #include <cstdint>
@@ -563,6 +564,14 @@ std::string relaunch_session(const Value& job, const std::string& bound_session)
     return bound_session;
 }
 
+bool acknowledges_delivery(std::string_view payload)
+{
+    constexpr std::array<std::string_view, 6> session_noise{
+        "<local-command-caveat>", "<local-command-stdout>", "<command-name>", "<command-message>",
+        "<task-notification>", "This session is being continued from a previous conversation"};
+    return std::ranges::none_of(session_noise, [payload](std::string_view prefix) { return payload.starts_with(prefix); });
+}
+
 enum class DeliveryStep {
     wait,
     submit,
@@ -789,7 +798,7 @@ Value run_job(const Value& job, const TurnOptions& options)
                     final_parts.clear();
                     output.append("tool", payload);
                 } else {
-                    acked = true;
+                    acked = acked || acknowledges_delivery(payload);
                     final_parts.clear();
                     output.append("you", payload);
                 }
