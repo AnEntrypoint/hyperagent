@@ -185,14 +185,12 @@ Stop a window you started by its own pid, and say so in the report. A window lef
 
 This host has two GPUs: an AMD integrated GPU and an NVIDIA discrete GPU. Pick one per run with the Vulkan loader: `VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/radeon_icd.json` for the AMD GPU, `VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/nvidia_icd.json` for the NVIDIA GPU. A GPU witness runs once on each GPU and passes on both. If the NVIDIA ICD reports no device, record that line in the witness and fail the GPU row; do not drop it.
 
-## No browser until an open-source Chromium is installed
+## Browsers are open-source Chromium, never Google Chrome
 
-Browsers run only through gm's playwriter, and never Google Chrome. On this host
-every Chromium path resolves to Google Chrome, so `gpu-chrome`, `playwriter-chrome`,
-`chromium` and `/usr/local/bin/chrome` refuse to start (exit 3, with a message).
-A peer whose gate refuses does not retry in a loop, and does not start Chrome by
-any other path. The block is lifted by installing an open-source Chromium on the
-host (decision D21), after which the launchers are restored from their `.bak-nochrome` copies.
+Browsers run only through gm's playwriter. `gpu-chrome`, `playwriter-chrome`,
+`chromium` and `/usr/local/bin/chrome` start the open-source `/usr/bin/chromium`.
+`google-chrome` and anything under `/opt/google` are Google Chrome: never start them.
+
 - A turn can end at any moment when the host sandbox restarts, and every process it started ends with it. Commit and push each step as soon as its witness is green, re-queue a gate window after a restart rather than waiting on the old one, and keep no result only in a running process.
 
 A turn ends on a result. A witness started as a harness background task dies with the turn or reports to nobody; run it in the foreground when it is short, or as a gate ticket when it is heavy, and end the turn with its outcome.
