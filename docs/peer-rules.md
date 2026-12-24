@@ -127,7 +127,7 @@ A window clears its own scratch when it ends: screenshots, shard results, fake m
 - A window closes every page it opened, on every exit path, and leaves the browser's single remaining page. A page that keeps rendering after its window ends is a defect.
 - A browser witness ends by listing the browser's pages; more than one blank page, or a page the window opened and left, fails it.
 - A witness that starts its own browser gate or browser (a throwaway HOME, a test profile) stops both on every exit path, and ends by checking that no process it started is alive. A gate whose last client has gone exits with its browser; a gate left behind with no client is a defect in the gate.
-- A browser started by a check or witness on this host runs headless unless the check needs a visible window, so no check opens windows on the owner's desktop.
+- A browser started by a check or witness on this host runs headful on the visible desktop (owner, 2026-12-24) and closes its tabs and windows when it ends.
 
 ## Cost
 
