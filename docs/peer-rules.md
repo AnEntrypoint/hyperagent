@@ -191,6 +191,10 @@ Browsers run only through gm's playwriter. `gpu-chrome`, `playwriter-chrome`,
 `chromium` and `/usr/local/bin/chrome` start the open-source `/usr/bin/chromium`.
 `google-chrome` and anything under `/opt/google` are Google Chrome: never start them.
 
+Browsers are headful, on the visible desktop, including tests: the owner watches
+them. Never pass a headless flag or move them off screen. A run closes every tab
+and window it opened.
+
 - A turn can end at any moment when the host sandbox restarts, and every process it started ends with it. Commit and push each step as soon as its witness is green, re-queue a gate window after a restart rather than waiting on the old one, and keep no result only in a running process.
 
 A turn ends on a result. A witness started as a harness background task dies with the turn or reports to nobody; run it in the foreground when it is short, or as a gate ticket when it is heavy, and end the turn with its outcome.
