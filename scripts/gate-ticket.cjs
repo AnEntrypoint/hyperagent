@@ -27,6 +27,8 @@ const FIRST_SLOT_MB = Number(process.env.GATE_FIRST_SLOT_MB || 2500);
 const SECOND_SLOT_MB = Number(process.env.GATE_SECOND_SLOT_MB || 6000);
 const QUICK_SLOT_MB = Number(process.env.GATE_QUICK_SLOT_MB || 4000);
 const SWAP_OUT_LIMIT_KBS = 1000;
+const GPU_FREE_MB = Number(process.env.GATE_GPU_FREE_MB || 3000);
+const GPU_SETTLE_MS = Number(process.env.GATE_GPU_SETTLE_S || 90) * 1000;
 const LONE_WINDOW_FLOOR_MB = Number(process.env.GATE_LONE_WINDOW_FLOOR_MB || 512);
 const SWAP_SAMPLES = 5;
 const QUICK_SLOTS = Number(process.env.GATE_QUICK_SLOTS || 1);
@@ -216,6 +218,21 @@ function hostHasRoom(floorMb) {
     return swapOut < SWAP_OUT_LIMIT_KBS && availableMb() >= floorMb;
 }
 
+function freeGpuMb() {
+    if (process.env.GATE_GPU_MEMORY_MB) return Number(process.env.GATE_GPU_MEMORY_MB);
+    if (GATE_READING) return Infinity;
+    const query = spawnSync('nvidia-smi', ['--query-gpu=memory.free', '--format=csv,noheader,nounits'], { encoding: 'utf8', timeout: 10000 });
+    const free = Number.parseInt(query.stdout || '', 10);
+    return Number.isFinite(free) ? free : Infinity;
+}
+
+function gpuHasRoom(running) {
+    if (running.length === 0) return true;
+    const free = freeGpuMb();
+    if (free === Infinity) return true;
+    return running.every((ticket) => Date.now() - ticket.granted >= GPU_SETTLE_MS) && free >= GPU_FREE_MB;
+}
+
 function keepsSlot(name) {
     const holders = liveTickets()
         .filter((ticket) => ticket.granted && !ticket.quick)
@@ -234,11 +251,12 @@ function endsBeforeRunning(mine, running) {
 function myTurn(name) {
     const tickets = inTurn(liveTickets());
     const mine = tickets.find((ticket) => ticket.name === name);
+    if (mine?.quick && !gpuHasRoom(tickets.filter((ticket) => ticket.granted))) return false;
     if (mine?.quick) return tickets.filter((ticket) => ticket.quick && ticket.granted).length < QUICK_SLOTS && hostHasRoom(QUICK_SLOT_MB);
     if (!tickets.every((ticket) => ticket.v === TAKES_TURNS)) return tickets[0]?.name === name && hostHasRoom(Math.max(FIRST_SLOT_MB, mine?.minMb || 0));
     const running = tickets.filter((ticket) => ticket.granted && !ticket.quick);
     const next = tickets.find((ticket) => !ticket.granted && !ticket.quick);
-    if (running.length >= SLOTS) return false;
+    if (running.length >= SLOTS || !gpuHasRoom(running)) return false;
     if (next?.name !== name) {
         if (next && mine && running.length === 0 && !hostHasRoom(firstSlotNeedMb(next))) return hostHasRoom(firstSlotNeedMb(mine));
         if (!next || running.length === 0 || running.some((ticket) => ticket.exclusive) || !mine || mine.exclusive) return false;
@@ -249,7 +267,7 @@ function myTurn(name) {
         if (headStarving || headNeedsDrain || hostHasRoom(secondSlotNeedMb(next) + headroomMb(running))) return false;
         return hostHasRoom(secondSlotNeedMb(mine) + headroomMb(running));
     }
-    if (running.length === 0) return hostHasRoom(Math.min(firstSlotNeedMb(next), LONE_WINDOW_FLOOR_MB));
+    if (running.length === 0) return hostHasRoom(Math.max(next.minMb || 0, Math.min(firstSlotNeedMb(next), LONE_WINDOW_FLOOR_MB)));
     return !next.exclusive && !running.some((ticket) => ticket.exclusive) && hostHasRoom(secondSlotNeedMb(next) + headroomMb(running));
 }
 
