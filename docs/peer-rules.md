@@ -181,6 +181,13 @@ End a turn only when your queue is empty, or every item left waits on a gate tic
 
 Stop a window you started by its own pid, and say so in the report. A window left running after its turn ends holds a gate slot for every other project.
 
+## GPU control
+
+The dispatcher controls all GPU work on this host. Every run that opens a browser
+or uses a GPU takes a gate ticket; none runs outside it. The gate starts a second
+window only when the discrete GPU has graphics memory to spare. Use the integrated
+GPU for runs that fit it, so the two are busy together.
+
 ## GPU matrix
 
 This host has two GPUs: an AMD integrated GPU and an NVIDIA discrete GPU. Pick one per run with the Vulkan loader: `VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/radeon_icd.json` for the AMD GPU, `VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/nvidia_icd.json` for the NVIDIA GPU. A GPU witness runs once on each GPU and passes on both. If the NVIDIA ICD reports no device, record that line in the witness and fail the GPU row; do not drop it.
@@ -203,7 +210,7 @@ A background helper (a heartbeat, a server, a watcher) is bounded by its own `ti
 
 A detached watch chain (`gh run watch ... && <gate ticket>`) is started with `setsid nohup ... </dev/null &`: parking a peer ends the processes left in its session, and a chain that is not in its own session dies with it, so its window never runs.
 
-Heavy builds and test suites run on GitHub Actions; CPU benchmarks and heavy CPU or memory-hungry runs go to Kaggle through the kaggle CLI or to GitHub Actions, whichever serves the run. GPU work, its timing included, runs on this host's GPUs, never on a software renderer. This host is deliberately noisy, so compare GPU timings only between runs taken back to back and say so with the number.
+No project is built on this host: every compile and test suite, small ones included, runs on GitHub Actions (owner, 2026-12-24); CPU benchmarks and heavy CPU or memory-hungry runs go to Kaggle through the kaggle CLI or to GitHub Actions, whichever serves the run. GPU work, its timing included, runs on this host's GPUs, never on a software renderer. This host is deliberately noisy, so compare GPU timings only between runs taken back to back and say so with the number.
 A change too large for one turn is split, and its first part lands in that turn; a turn that ends with the top item unstarted because it is large is a defect. A test that fails is first run on the last commit known good, so the report says regression or pre-existing.
 
 Every benchmark runs on the remote benchmark machine, never on the shared host: frame times, frame counts, main-thread costs, collection counts and every A/B of them. The shared host runs only checks that read no time (images, counters, holes, overlaps) on CI-built artifacts. A remote run that waits for a machine is not a reason to measure locally; the turn works its list meanwhile.
