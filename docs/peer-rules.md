@@ -185,8 +185,7 @@ Stop a window you started by its own pid, and say so in the report. A window lef
 
 The dispatcher controls all GPU work on this host. Every run that opens a browser
 or uses a GPU takes a gate ticket; none runs outside it. The gate starts a second
-window only when the discrete GPU has graphics memory to spare. Use the integrated
-GPU for runs that fit it, so the two are busy together.
+window only when the discrete GPU has graphics memory to spare.
 
 The desktop draws on the integrated GPU, so exhausting its memory restarts the desktop and every session on it. Local GPU work runs on the discrete GPU only (`GPU_CHROME_ICD` and `VK_ICD_FILENAMES` set to the NVIDIA ICD), one browser set at a time, through the gate. The integrated GPU is used only for a run under a hard graphics-memory limit.
 
