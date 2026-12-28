@@ -226,6 +226,13 @@ function freeGpuMb() {
     return Number.isFinite(free) ? free : Infinity;
 }
 
+const DISCRETE_ICD = '/usr/share/vulkan/icd.d/nvidia_icd.json';
+
+function discreteGpuEnv(env) {
+  if (!fs.existsSync(DISCRETE_ICD)) return env;
+  return { GPU_CHROME_ICD: DISCRETE_ICD, VK_ICD_FILENAMES: DISCRETE_ICD, ...env };
+}
+
 function gpuHasRoom(running) {
     if (running.length === 0) return true;
     const free = freeGpuMb();
@@ -329,7 +336,7 @@ async function run(args) {
     }
     fs.writeFileSync(LAST_TURNS, JSON.stringify({ ...readJson(LAST_TURNS, {}), [ownerOf(label)]: granted }) + '\n');
     console.log('GRANTED ' + label + ' ' + name.slice(0, 15));
-    const child = spawn(command[0], command.slice(1), { stdio: 'inherit' });
+    const child = spawn(command[0], command.slice(1), { stdio: 'inherit', env: discreteGpuEnv(process.env) });
     running = child;
     const peak = { kb: 0 };
     const sampler = setInterval(() => { peak.kb = Math.max(peak.kb, treeRssKb(child.pid)); }, PEAK_SAMPLE_MS);
