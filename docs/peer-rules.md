@@ -188,6 +188,8 @@ or uses a GPU takes a gate ticket; none runs outside it. The gate starts a secon
 window only when the discrete GPU has graphics memory to spare. Use the integrated
 GPU for runs that fit it, so the two are busy together.
 
+The desktop draws on the integrated GPU, so exhausting its memory restarts the desktop and every session on it. Local GPU work runs on the discrete GPU only (`GPU_CHROME_ICD` and `VK_ICD_FILENAMES` set to the NVIDIA ICD), one browser set at a time, through the gate. The integrated GPU is used only for a run under a hard graphics-memory limit.
+
 ## GPU matrix
 
 This host has two GPUs: an AMD integrated GPU and an NVIDIA discrete GPU. Pick one per run with the Vulkan loader: `VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/radeon_icd.json` for the AMD GPU, `VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/nvidia_icd.json` for the NVIDIA GPU. A GPU witness runs once on each GPU and passes on both. If the NVIDIA ICD reports no device, record that line in the witness and fail the GPU row; do not drop it.
