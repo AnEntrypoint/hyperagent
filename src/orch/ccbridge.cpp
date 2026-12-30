@@ -107,6 +107,10 @@ ProcessId spawn_detached(const std::string& binary)
         }
     }
 
+    if (std::getenv("CCBRIDGE_IDLE_REAP") == nullptr) {
+        changes.emplace_back("CCBRIDGE_IDLE_REAP", "0");
+    }
+
     auto env_text = environment_with(changes);
 #if defined(_WIN32)
     try {

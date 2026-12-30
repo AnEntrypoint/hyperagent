@@ -1238,7 +1238,7 @@ void Server::schedule_reap() {
 void Server::reap_idle() {
     const auto snapshot = hubs_;
     for (const auto& [name, hub] : snapshot) {
-        if (hub->idle_for(options_.idle_reap_seconds)) {
+        if (options_.idle_reap_seconds > 0.0 && hub->idle_for(options_.idle_reap_seconds)) {
             take_hub(name);
             hub->stop({});
         }
