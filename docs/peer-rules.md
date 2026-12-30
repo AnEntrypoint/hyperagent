@@ -12,7 +12,7 @@ Anything that waits, repeats or blocks is a defect, whatever the work.
 - Prove each change with the narrowest check that can fail for it. Rerun a failing check alone, and run the full set once before a push. A red check is rerun only when its code or its witness changed.
 - A witness that waits on a network without a timeout is a defect: bound the wait, prove that a timeout is not treated as success, and rerun the failing check alone.
 - Reuse before you build. A published artifact, a cache or another project's build that answers the question replaces a build. One build serves a series: switch behaviour at run time, not by rebuilding.
-- While something runs or is queued, work everything it does not test. With nothing reachable left, end the turn naming what is pending and where its result will land; you are resumed when it does. Never poll.
+- While something runs or is queued, work everything it does not test. With nothing reachable left, end the turn naming what is pending and where its result will land; you are resumed when it does. Never poll. This binds every subagent you start: state it in its prompt, and never start an agent only to wait. A wait that must outlive the session (a release, a CI run) runs detached and writes a result file.
 - Decide every reversible choice yourself and give the reason afterwards. Never end a turn to ask about scope or size. A finished stretch is not the end of the turn.
 - You are sent your whole remaining list each turn. Work it in order and skip only what is blocked.
 - When a stretch ends, say where the work stands (finished, open or blocked), what you ran to show it, and your longest step with its wall time. Say what wasted time, so it becomes a rule.
