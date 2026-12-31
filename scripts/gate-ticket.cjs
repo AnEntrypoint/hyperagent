@@ -195,6 +195,20 @@ function inTurn(tickets) {
     return tickets.sort((a, b) => a.rank - b.rank || a.ownerLastTurn - b.ownerLastTurn || Number(a.name.split('-')[0]) - Number(b.name.split('-')[0]));
 }
 
+const SECRET_NAME = '[A-Za-z0-9_.-]*(?:token|secret|passw(?:or)?d|apikey|api[_-]key|credential|invite|_key|authorization)[A-Za-z0-9_.-]*';
+
+function masked(text) {
+    let out = text;
+    for (const [name, value] of Object.entries(process.env)) {
+        if (value && value.length >= 8 && !value.startsWith('/') && new RegExp('^' + SECRET_NAME + '$', 'i').test(name)) out = out.split(value).join('***');
+    }
+    return out
+        .replace(/(Bearer\s+)(?![$*])[A-Za-z0-9._~+/=-]{8,}/gi, '$1***')
+        .replace(new RegExp('(' + SECRET_NAME + '["\']?\\s*[=:]\\s*["\']?)(?![$/*])[^\\s"\';&|]+', 'gi'), '$1***')
+        .replace(/(--(?:token|secret|password|invite|api-key|auth)\s+["']?)(?![$/*-])[^\s"';&|]+/gi, '$1***')
+        .replace(/\b(?:sak_|sbk_|sk-|ghp_|gho_|github_pat_|KGAT_)[A-Za-z0-9_-]{8,}/g, '***');
+}
+
 function takeTicket(ownerPid, label) {
     const latest = liveTickets().reduce((max, ticket) => Math.max(max, Number(ticket.name.split('-')[0])), 0);
     const arrival = Math.max(Date.now(), latest + 1);
@@ -308,7 +322,7 @@ async function run(args) {
     const { name, ticket } = takeTicket(process.pid, label);
     const file = path.join(TICKET_DIR, name);
     process.on('exit', () => fs.rmSync(file, { force: true }));
-    const step = command.join(' ').slice(0, 200);
+    const step = masked(command.join(' ')).slice(0, 200);
     let running = null;
     const onSignal = (signal) => {
         console.error('gate: ' + label + ' stopped by ' + signal + ' while its step ran: ' + step);
@@ -351,7 +365,7 @@ async function run(args) {
     clearInterval(sampler);
     const seconds = (from, to) => Math.round((to - from) / 1000);
     fs.mkdirSync(path.dirname(HISTORY), { recursive: true });
-    fs.appendFileSync(HISTORY, JSON.stringify({ label, command: command.join(" ").slice(0, 300), tree: ticket.tree, waited: seconds(ticket.arrival, granted), ran: seconds(granted, Date.now()), peakMb: Math.round(peak.kb / 1024), code, ended: new Date().toISOString() }) + '\n');
+    fs.appendFileSync(HISTORY, JSON.stringify({ label, command: masked(command.join(" ")).slice(0, 300), tree: ticket.tree, waited: seconds(ticket.arrival, granted), ran: seconds(granted, Date.now()), peakMb: Math.round(peak.kb / 1024), code, ended: new Date().toISOString() }) + '\n');
     process.exit(code);
 }
 
