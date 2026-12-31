@@ -156,7 +156,7 @@ function headroomMb(running) {
     }, 0);
 }
 
-function treeRssKb(root) {
+function treePids(root) {
     const kids = new Map();
     for (const entry of fs.readdirSync('/proc')) {
         if (!/^\d+$/.test(entry)) continue;
@@ -167,16 +167,24 @@ function treeRssKb(root) {
             kids.get(ppid).push(Number(entry));
         } catch {}
     }
-    let total = 0;
+    const pids = [];
     const stack = [root];
     while (stack.length) {
         const pid = stack.pop();
+        pids.push(pid);
+        for (const kid of kids.get(pid) || []) stack.push(kid);
+    }
+    return pids;
+}
+
+function treeRssKb(root) {
+    let total = 0;
+    for (const pid of treePids(root)) {
         try {
             const status = fs.readFileSync('/proc/' + pid + '/status', 'utf8');
             const rss = /VmRSS:\s+(\d+)/.exec(status);
             if (rss) total += Number(rss[1]);
         } catch {}
-        for (const kid of kids.get(pid) || []) stack.push(kid);
     }
     return total;
 }
@@ -242,7 +250,43 @@ function freeGpuMb() {
 
 const DISCRETE_ICD = '/usr/share/vulkan/icd.d/nvidia_icd.json';
 
+const AMD_ICD = '/usr/share/vulkan/icd.d/radeon_icd.json';
+const AMD_GTT_LIMIT_MB = Number(process.env.GATE_GTT_LIMIT_MB || 3500);
+const AMD_FLOOR_MB = Number(process.env.GATE_AMD_FLOOR_MB || 1500);
+const AMD_SAMPLE_MS = 250;
+
+function amdGttUsedMb() {
+    for (const card of fs.readdirSync('/sys/class/drm')) {
+        const device = '/sys/class/drm/' + card + '/device/';
+        try {
+            if (fs.readFileSync(device + 'vendor', 'utf8').trim() !== '0x1002') continue;
+            return Math.round(Number(fs.readFileSync(device + 'mem_info_gtt_used', 'utf8')) / 1048576);
+        } catch {}
+    }
+    return null;
+}
+
+function freeHostMb() {
+    const line = fs.readFileSync('/proc/meminfo', 'utf8').split('\n').find((row) => row.startsWith('MemAvailable:'));
+    return Math.floor(Number(line.split(/\s+/)[1]) / 1024);
+}
+
+function guardAmd(rootPid, label) {
+    return setInterval(() => {
+        const gtt = amdGttUsedMb();
+        const free = freeHostMb();
+        if (gtt !== null && gtt <= AMD_GTT_LIMIT_MB && free >= AMD_FLOOR_MB) return;
+        console.error('gate: ' + label + ' stopped by the AMD memory guard: GTT ' + gtt + ' MB (limit ' + AMD_GTT_LIMIT_MB + '), host available ' + free + ' MB (floor ' + AMD_FLOOR_MB + ')');
+        for (const pid of treePids(rootPid)) {
+            try {
+                process.kill(pid, 'SIGKILL');
+            } catch {}
+        }
+    }, AMD_SAMPLE_MS);
+}
+
 function discreteGpuEnv(env) {
+  if (env.GATE_GPU === 'amd') return { ...env, GPU_CHROME_ICD: AMD_ICD, VK_ICD_FILENAMES: AMD_ICD };
   if (!fs.existsSync(DISCRETE_ICD)) return env;
   return { GPU_CHROME_ICD: DISCRETE_ICD, VK_ICD_FILENAMES: DISCRETE_ICD, ...env };
 }
@@ -352,6 +396,7 @@ async function run(args) {
     console.log('GRANTED ' + label + ' ' + name.slice(0, 15));
     const child = spawn(command[0], command.slice(1), { stdio: 'inherit', env: discreteGpuEnv(process.env) });
     running = child;
+    const guard = process.env.GATE_GPU === 'amd' ? guardAmd(child.pid, label) : null;
     const peak = { kb: 0 };
     const sampler = setInterval(() => { peak.kb = Math.max(peak.kb, treeRssKb(child.pid)); }, PEAK_SAMPLE_MS);
     const outcome = await new Promise((resolve) => {
@@ -363,6 +408,7 @@ async function run(args) {
     else if (outcome.signal) console.error('gate: ' + label + ' failed: its step was killed by ' + outcome.signal + ': ' + step);
     else if (code !== 0) console.error('gate: ' + label + ' failed with exit ' + code + ': ' + step);
     clearInterval(sampler);
+    clearInterval(guard);
     const seconds = (from, to) => Math.round((to - from) / 1000);
     fs.mkdirSync(path.dirname(HISTORY), { recursive: true });
     fs.appendFileSync(HISTORY, JSON.stringify({ label, command: masked(command.join(" ")).slice(0, 300), tree: ticket.tree, waited: seconds(ticket.arrival, granted), ran: seconds(granted, Date.now()), peakMb: Math.round(peak.kb / 1024), code, ended: new Date().toISOString() }) + '\n');
